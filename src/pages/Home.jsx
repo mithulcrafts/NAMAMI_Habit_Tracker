@@ -1,3 +1,4 @@
+import { MithuraHistory } from '../components/MithuraHistory'
 import { useCallback, useMemo, useState } from 'react'
 import { HabitCard } from '../components/HabitCard'
 import { HabitForm } from '../components/HabitForm'
@@ -17,6 +18,7 @@ export const Home = ({
   lifetimePoints,
   pointsSpent,
   bonusDays,
+  mithuraHistory = [],
   globalStreak,
   earnedBadges,
   quoteOfDay,
@@ -32,6 +34,7 @@ export const Home = ({
   onUseStreakFreeze,
   onRemoveStreakFreeze,
 }) => {
+  const [showHistory, setShowHistory] = useState(false)
   const [editing, setEditing] = useState(null)
   const [openDetailHabitId, setOpenDetailHabitId] = useState(null)
   // null follows Today across midnight; explicit historical selections stay put.
@@ -120,7 +123,10 @@ export const Home = ({
         pointsSpent={pointsSpent}
         bonusDays={bonusDays}
         globalStreak={globalStreak}
+        onOpenHistory={() => setShowHistory(value => !value)}
       />
+
+      {showHistory && <MithuraHistory entries={mithuraHistory} onClose={() => setShowHistory(false)} />}
 
       <GlobalHeatmap habits={habits} />
 
@@ -134,6 +140,8 @@ export const Home = ({
               habitName={habit.name}
               goalType={habit.goalType}
               goalTarget={habit.goalTarget}
+              goalHistory={habit.goalHistory}
+              goalChanges={habit.goalChanges}
               dailyValueHistory={habit.dailyValueHistory}
               freezeDates={habit.freezeDates}
             />
@@ -165,6 +173,7 @@ export const Home = ({
                     habit={openDetailHabit}
                     points={lifetimePoints}
                     earnedBadges={earnedBadges}
+                    mithuraHistory={mithuraHistory.filter(entry => entry.habitId === openDetailHabit.id)}
                     onUpdateHabitGamification={onUpdateHabitGamification}
                     onClose={() => setOpenDetailHabitId(null)}
                   />

@@ -1,10 +1,13 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { openEditingSession } from '../src/utils/editingSession'
-import { deferred, makeState } from './fixtures'
+import { loadStoredState } from '../src/utils/stateStorage'
+import { makeState } from './fixtures'
 
-let idb, storage, now
+let idb, storage
 const config = { name: 'namami', storeName: 'state' }
+const KEY = 'namami-state-v1'
+const PROTECTED = 'namami-state-v1-protected'
 const transaction = async (mode, run) => {
   const db = await new Promise((resolve, reject) => {
     const req = idb.open(config.name)
@@ -21,101 +24,114 @@ const transaction = async (mode, run) => {
     })
   } finally { db.close() }
 }
-const open = () => openEditingSession(storage, { locks: undefined, indexedDB: idb, now: () => now })
+const open = () => openEditingSession(storage, { indexedDB: idb })
 beforeEach(async () => {
   idb = new IDBFactory()
-  now = 100000
   storage = {
     config: () => config, ready: async () => {}, driver: () => 'asyncStorage', INDEXEDDB: 'asyncStorage',
     setItem: vi.fn((key, value) => transaction('readwrite', store => store.put(value, key))),
     getItem: key => transaction('readonly', store => store.get(key)),
   }
-  await storage.setItem('namami-state-v1', makeState())
+  await storage.setItem(KEY, makeState())
 })
 
-it('allows only one writer even when two tabs open at the same time', async () => {
-  const results = await Promise.allSettled([open(), open()])
-  expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1)
-  expect(results.find(r => r.status === 'rejected').reason.name).toBe('StorageBusyError')
-  await results.find(r => r.status === 'fulfilled').value.release()
+it('opens two copies immediately without acquiring browser locks or writing a lease', async () => {
+  const locks = { request: vi.fn(() => { throw new Error('A browser lock must not be requested') }) }
+  const [a, b] = await Promise.all([
+    openEditingSession(storage, { indexedDB: idb, locks }), open(),
+  ])
+  expect(locks.request).not.toHaveBeenCalled()
+  expect(await storage.getItem('namami-edit-session-lock')).toBeUndefined()
+  expect(await storage.getItem(KEY)).toEqual(makeState())
+  await Promise.all([a.release(), b.release()])
 })
 
-it('allows another tab after normal release and leaves user data untouched', async () => {
+it('ignores an unexpired lease left by an older build without deleting records', async () => {
+  const legacyLease = { owner: 'old-tab', expiresAt: Date.now() + 600000 }
+  await storage.setItem('namami-edit-session-lock', legacyLease)
   const a = await open()
-  await expect(open()).rejects.toThrow('already open')
+  await a.save(makeState({ customQuotes: ['Still editable'] }))
   await a.release()
   const b = await open()
-  expect(await storage.getItem('namami-state-v1')).toEqual(makeState())
+  expect(b.snapshot[KEY].customQuotes).toEqual(['Still editable'])
+  expect(await storage.getItem('namami-edit-session-lock')).toEqual(legacyLease)
   await b.release()
 })
 
-it('a crashed/suspended owner cannot overwrite a replacement owner after its lease expires', async () => {
+it('reopens repeatedly without waiting for an earlier connection to release', async () => {
+  const old = await open()
+  const saved = makeState({ manualAdjustment: 10 })
+  await old.save(saved)
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const next = await open()
+    expect(next.snapshot[KEY]).toEqual(saved)
+    await next.save(saved)
+    await next.release()
+  }
+  expect(await storage.getItem(KEY)).toEqual(saved)
+  await old.release()
+})
+
+it('accepts identical saves from two copies without a false conflict', async () => {
+  const [a, b] = await Promise.all([open(), open()])
+  const same = makeState({ customQuotes: ['Identical update'] })
+  await Promise.all([a.save(same), b.save(same)])
+  expect(await storage.getItem(KEY)).toEqual(same)
+  expect(await storage.getItem(PROTECTED)).toEqual(same)
+  await Promise.all([a.release(), b.release()])
+})
+
+it('atomically rejects an actual stale save while retaining the newer data', async () => {
+  const [a, b] = await Promise.all([open(), open()])
+  const changes = [makeState({ customQuotes: ['A'] }), makeState({ customQuotes: ['B'] })]
+  const results = await Promise.allSettled([a.save(changes[0]), b.save(changes[1])])
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+  const winner = changes[results.findIndex(result => result.status === 'fulfilled')]
+  expect(results.find(result => result.status === 'rejected').reason.name).toBe('StorageConflictError')
+  expect(await storage.getItem(KEY)).toEqual(winner)
+  expect(await storage.getItem(PROTECTED)).toEqual(winner)
+  await Promise.all([a.release(), b.release()])
+})
+
+it('loads consistent copies even when another copy saves during hydration', async () => {
   const a = await open()
-  now += 31000
+  await a.save(makeState())
   const b = await open()
-  const latest = makeState({ customQuotes: ['Saved in B'] })
-  await b.save(latest)
-  await expect(a.save(makeState())).rejects.toThrow('already open')
-  await expect(a.renew()).rejects.toThrow('already open')
-  await a.release()
-  await expect(open()).rejects.toThrow('already open')
-  expect(await storage.getItem('namami-state-v1')).toEqual(latest)
-  await b.release()
+  const latest = makeState({ customQuotes: ['Changed after B opened'] })
+  await a.save(latest)
+  expect(await loadStoredState(storage, state => state, b.snapshot)).toEqual(makeState())
+  await expect(b.save(makeState({ customQuotes: ['Stale B edit'] }))).rejects.toMatchObject({ name: 'StorageConflictError' })
+  expect(await storage.getItem(KEY)).toEqual(latest)
+  await Promise.all([a.release(), b.release()])
 })
 
-it('renewing the lease keeps an active tab editable', async () => {
-  const a = await open()
-  now += 20000
-  await a.renew()
-  now += 20000
-  await expect(open()).rejects.toThrow('already open')
-  await a.save(makeState({ manualAdjustment: 10 }))
-  expect((await storage.getItem('namami-state-v1')).manualAdjustment).toBe(10)
-  await a.release()
-})
-
-it('keeps Web Locks until the editable tab releases them', async () => {
-  let occupied = false
-  const locks = { request: async (_name, _options, callback) => {
-    if (occupied) return callback(null)
-    occupied = true
-    try { return await callback({}) } finally { occupied = false }
-  } }
-  const a = await openEditingSession(storage, { locks })
-  await expect(openEditingSession(storage, { locks })).rejects.toThrow('already open')
-  const pending = deferred()
-  const save = storage.setItem.getMockImplementation()
-  storage.setItem.mockImplementation(async (key, value) => { await pending.promise; return save(key, value) })
-  const saving = a.save(makeState({ manualAdjustment: 20 }))
-  pending.resolve()
-  await saving
-  await a.release()
-  const b = await openEditingSession(storage, { locks })
-  await b.release()
-})
-
-it('does not permit unsafe writes when neither coordination mechanism is available', async () => {
+it('supports the existing storage fallback without browser locks', async () => {
   storage.driver = () => 'localStorageWrapper'
-  await expect(open()).rejects.toThrow('cannot safely coordinate')
-  expect(await storage.getItem('namami-state-v1')).toEqual(makeState())
+  const a = await openEditingSession(storage, { indexedDB: undefined })
+  const b = await openEditingSession(storage, { indexedDB: undefined })
+  const latest = makeState({ manualAdjustment: 20 })
+  await a.save(latest)
+  await expect(b.save(makeState())).rejects.toMatchObject({ name: 'StorageConflictError' })
+  expect(await storage.getItem(KEY)).toEqual(latest)
+  expect(await storage.getItem(PROTECTED)).toEqual(latest)
 })
 
 it('keeps the latest successful save in a separate protected snapshot', async () => {
   const session = await open()
   const latest = makeState({ customQuotes: ['New saved history'] })
   await session.save(latest)
-  expect(await storage.getItem('namami-state-v1-protected')).toEqual(latest)
+  expect(await storage.getItem(PROTECTED)).toEqual(latest)
   await session.release()
 })
 
-it('detects an older app bypassing the lock and preserves both saved versions', async () => {
+it('detects an older app writing only the primary record and retains both versions', async () => {
   const session = await open()
   const latest = makeState({ customQuotes: ['Saved by new app'] })
   await session.save(latest)
   const older = makeState({ customQuotes: ['Saved by old app'] })
-  await storage.setItem('namami-state-v1', older)
+  await storage.setItem(KEY, older)
   await expect(session.save(latest)).rejects.toMatchObject({ name: 'StorageConflictError' })
-  expect(await storage.getItem('namami-state-v1')).toEqual(older)
-  expect(await storage.getItem('namami-state-v1-protected')).toEqual(latest)
+  expect(await storage.getItem(KEY)).toEqual(older)
+  expect(await storage.getItem(PROTECTED)).toEqual(latest)
   await session.release()
 })

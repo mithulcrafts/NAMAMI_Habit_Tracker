@@ -48,7 +48,7 @@ export const currentStreak = (periods, today = todayKey()) => {
 
 // A weekly task is due at the end of its calendar week. Finishing it earlier
 // satisfies that deadline; the other six days do not require six repetitions.
-export const getGlobalPeriods = (habits, today = todayKey()) => {
+export const getGlobalPeriods = (habits, today = todayKey(), suppressed = {}) => {
   if (!habits.length) return []
   const starts = new Map(habits.map(h => [h.id, habitStart(h, today)]))
   const first = [...starts.values()].sort()[0]
@@ -58,8 +58,24 @@ export const getGlobalPeriods = (habits, today = todayKey()) => {
       (h.frequency !== 'weekly' || localDate(key).getDay() === 6))
     if (!due.length) continue
     const entries = due.map(h => habitPeriod(h, key))
-    periods.push({ key, end: key, completed: entries.every(p => p.completed),
-      success: entries.every(p => p.success), habitIds: due.map(h => h.id) })
+    const excluded = due.some(h => suppressed[key]?.includes(h.id))
+    periods.push({ key, end: key, completed: !excluded && entries.every(p => p.completed),
+      success: !excluded && entries.every(p => p.success), habitIds: due.map(h => h.id) })
   }
   return periods
+}
+
+// A daily bonus can exist only on a recorded completion date or a weekly
+// deadline. History views do not need to enumerate years of empty calendar days.
+export const getCompletedGlobalPeriods = (habits, today = todayKey(), suppressed = {}) => {
+  const starts = new Map(habits.map(h => [h.id, habitStart(h, today)]))
+  const candidates = new Set(habits.flatMap(h => getRecordedDates(h)
+    .filter(key => key <= today && isHabitCompletedOnDate(h, key))
+    .map(key => h.frequency === 'weekly' ? shiftDate(startOfWeek(key), 6) : key)))
+  return [...candidates].filter(key => key <= today).sort().flatMap(key => {
+    const due = habits.filter(h => starts.get(h.id) <= key && isScheduledDay(h, key) &&
+      (h.frequency !== 'weekly' || localDate(key).getDay() === 6))
+    return due.length && !due.some(h => suppressed[key]?.includes(h.id)) && due.every(h => habitPeriod(h, key).completed)
+      ? [{ key, end: key, completed: true, success: true, habitIds: due.map(h => h.id) }] : []
+  })
 }

@@ -7,7 +7,7 @@ const badgeList = [
 
 const EMPTY_BADGES = []
 
-export const Badges = ({ maxStreak, points, earnedBadges = EMPTY_BADGES, habitId = null }) => {
+export const Badges = ({ maxStreak, points, earnedBadges = EMPTY_BADGES, habitId = null, frequency = 'daily' }) => {
   const hasEarnedBadge = (badgeId, isPointsBadge) => {
     if (isPointsBadge) {
       return earnedBadges.some((badge) => badge.badgeId === badgeId)
@@ -36,11 +36,11 @@ export const Badges = ({ maxStreak, points, earnedBadges = EMPTY_BADGES, habitId
                   >
                     {unlocked ? 'UNLOCKED' : 'LOCKED'}
                   </div>
-                  <h4 className="mt-1 text-sm font-bold uppercase tracking-wide text-white">{badge.label}</h4>
+                  <h4 className="mt-1 text-sm font-bold uppercase tracking-wide text-white">{!isPointsBadge && frequency === 'weekly' ? badge.label.replace('day', 'week') : badge.label}</h4>
                   <p className="text-xs text-slate-400 font-medium">
-                    {badge.type === 'points'
+                    {unlocked ? 'Earned' : badge.type === 'points'
                       ? `${Math.max(0, badge.requirement - (points || 0))} MITHURA needed`
-                      : `${Math.max(0, badge.requirement - (maxStreak || 0))} days to go`}
+                      : `${Math.max(0, badge.requirement - (maxStreak || 0))} ${frequency === 'weekly' ? 'weeks' : 'days'} to go`}
                   </p>
                 </div>
               </div>

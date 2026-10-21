@@ -10,12 +10,14 @@ import { loadStoredState, STORAGE_KEY } from '../utils/stateStorage'
 import { pickHabitConfiguration } from '../utils/habitConfiguration'
 import { openEditingSession } from '../utils/editingSession'
 import { isValidRewardCost, isValidScoringPatch } from '../utils/scoringValidation'
-import { isHabitCompletedOnDate } from '../utils/habitProgress'
+import { isHabitCompletedOnDate, currentGoal, goalOnDate, preserveGoalChange } from '../utils/habitProgress'
 import { useToday } from '../hooks/useToday'
-import { currentStreak, getHabitPeriods, getGlobalPeriods } from '../utils/schedule'
-import { initializeStreakEarnings, reconcileStreakEarnings, earnedStreakPoints } from '../utils/streakEarnings'
+import { currentStreak, getHabitPeriods, getGlobalPeriods, getCompletedGlobalPeriods } from '../utils/schedule'
+import { initializeStreakEarnings, reconcileStreakEarnings, earnedStreakPoints, repairOpeningEarnings, removeOrphanedEarnings } from '../utils/streakEarnings'
+import { requirementsFor } from '../utils/awardEvidence'
+import { initializeMithuraHistory, recordMithuraChanges, habitMithura } from '../utils/mithuraHistory'
 import { legacyStats } from '../utils/legacyScoring'
-import { getBadgeEvents, getFreshBadgeEvents, initializeBadgeTracking } from '../utils/streakBadges'
+import { getBadgeEvents, getFreshBadgeEvents, initializeBadgeTracking, repairHistoricalBadges, reconcileBadgeCorrections, activeEarnedBadges } from '../utils/streakBadges'
 const SCHEMA_VERSION = 6
 const STREAK_FREEZE_COST = 60
 
@@ -26,7 +28,7 @@ const getHabitColor = (id) => {
   return colors[hash % colors.length]
 }
 
-const defaultHabits = [
+const createDefaultHabits = () => [
   {
     id: 'habit-1',
     name: 'Morning Walk',
@@ -110,7 +112,7 @@ const BADGE_DEFINITIONS = [
 
 const AppContext = createContext()
 
-const deriveStats = (habits, settings, today = todayKey(), journal) => {
+const deriveStats = (habits, settings, today = todayKey(), journal, suppressedDailyBonuses) => {
   const enriched = habits.map((habit) => {
     const periods = getHabitPeriods(habit, today)
     const streak = currentStreak(periods, today)
@@ -130,7 +132,7 @@ const deriveStats = (habits, settings, today = todayKey(), journal) => {
     return { ...habit, streak, totalCompleted, completionRate }
   })
 
-  const globalPeriods = getGlobalPeriods(enriched, today)
+  const globalPeriods = getGlobalPeriods(enriched, today, suppressedDailyBonuses)
   const bonusDays = globalPeriods.filter(period => period.completed).map(period => period.key)
 
   const basePoints = settings.gamificationEnabled
@@ -215,13 +217,17 @@ const pickQuote = (category, customQuotes, daySeed) => {
 }
 
 const prepareEarnings = (saved) => {
-  if (saved.streakEarnings) return initializeBadgeTracking(saved)
-  const current = deriveStats(saved.habits, saved.settings)
-  const releasedPoints = legacyStats(saved.habits, saved.settings).points
-  // Keep any balance that the released app would display. Historical award
-  // amounts were not stored, so do not invent retroactive milestone payments.
-  const opening = Math.max(current.currentBonus, releasedPoints - current.nonStreakPoints, 0)
-  return initializeBadgeTracking(initializeStreakEarnings(saved, opening))
+  let prepared = saved
+  if (!prepared.streakEarnings) {
+    const current = deriveStats(saved.habits, saved.settings)
+    const releasedPoints = legacyStats(saved.habits, saved.settings).points
+    // Keep any balance that the released app would display. Historical award
+    // amounts were not stored, so do not invent retroactive milestone payments.
+    const opening = Math.max(current.currentBonus, releasedPoints - current.nonStreakPoints, 0)
+    prepared = initializeStreakEarnings(saved, opening)
+  }
+  prepared = initializeMithuraHistory(repairOpeningEarnings(repairHistoricalBadges(initializeBadgeTracking(prepared))))
+  return recordMithuraChanges(prepared, removeOrphanedEarnings(prepared))
 }
 
 const migrateData = (saved) => {
@@ -287,7 +293,7 @@ const migrateData = (saved) => {
 }
 
 const availablePoints = state => Math.max(0,
-  deriveStats(state.habits, state.settings, todayKey(), state.streakEarnings).points -
+  deriveStats(state.habits, state.settings, todayKey(), state.streakEarnings, state.suppressedDailyBonuses).points -
   calculatePointsSpent(state.claimedRewards, state.rewards) - (state.manualAdjustment || 0))
 
 const createAppActions = ({ setState }) => {
@@ -317,15 +323,27 @@ const createAppActions = ({ setState }) => {
     if (!isValidScoringPatch(configuration)) return
     setState((prev) => ({
       ...prev,
-      habits: prev.habits.map((h) => (h.id === id ? { ...h, ...configuration } : h)),
+      habits: prev.habits.map((h) => (h.id === id ? preserveGoalChange(h, configuration, todayKey()) : h)),
     }))
   }
 
   const deleteHabit = (id) => {
-    setState((prev) => ({
-      ...prev,
-      habits: prev.habits.filter((h) => h.id !== id),
-    }))
+    setState(prev => {
+      if (!prev.habits.some(habit => habit.id === id)) return prev
+      const habits = prev.habits.filter(habit => habit.id !== id)
+      const today = todayKey()
+      const before = new Set(getCompletedGlobalPeriods(prev.habits, today, prev.suppressedDailyBonuses).map(period => period.key))
+      const after = getCompletedGlobalPeriods(habits, today, prev.suppressedDailyBonuses)
+      const suppressedDailyBonuses = { ...prev.suppressedDailyBonuses }
+      // Removing an unfinished task must not manufacture historical all-tasks
+      // bonuses. Bind exclusions to the remaining habits, so a fresh set of
+      // habits can still earn normally after the old set has been deleted.
+      for (const period of after) {
+        if (!before.has(period.key)) suppressedDailyBonuses[period.key] =
+          [...new Set([...(suppressedDailyBonuses[period.key] || []), ...period.habitIds])]
+      }
+      return { ...prev, habits, suppressedDailyBonuses }
+    })
   }
 
   const toggleCompletion = (id, dateKey = todayKey(), completed = true, value = null) => {
@@ -333,8 +351,10 @@ const createAppActions = ({ setState }) => {
       let refund = 0
       const habits = prev.habits.map((habit) => {
         if (habit.id !== id) return habit
+        const goal = dateKey === todayKey() ? currentGoal(habit) : goalOnDate(habit, dateKey)
+        const goalHistory = { ...habit.goalHistory, [dateKey]: goal }
         // Validate before changing either progress or freeze inventory.
-        if (habit.goalType !== 'binary' && (!Number.isFinite(value) || value < 0)) return habit
+        if (goal.goalType !== 'binary' && (!Number.isFinite(value) || value < 0)) return habit
 
         const freezeDates = { ...(habit.freezeDates || {}) }
         const hadFreeze = freezeDates[dateKey] === true
@@ -343,18 +363,18 @@ const createAppActions = ({ setState }) => {
           refund = 1
         }
 
-        if (habit.goalType === 'binary') {
+        if (goal.goalType === 'binary') {
           const history = { ...(habit.history || {}) }
           history[dateKey] = completed
-          return { ...habit, history, freezeDates }
+          return { ...habit, history, freezeDates, goalHistory }
         }
 
         const dailyValueHistory = { ...(habit.dailyValueHistory || {}) }
         if (value !== null) {
           dailyValueHistory[dateKey] = value
           const history = { ...(habit.history || {}) }
-          history[dateKey] = value >= (habit.goalTarget || 1)
-          return { ...habit, dailyValueHistory, history, freezeDates }
+          history[dateKey] = value >= (goal.goalTarget || 1)
+          return { ...habit, dailyValueHistory, history, freezeDates, goalHistory }
         }
 
         return { ...habit, freezeDates }
@@ -528,8 +548,8 @@ export const AppProvider = ({ children }) => {
   const today = useToday()
   localforage.config({ name: 'namami', storeName: 'state' }) // Keep storage location stable across releases
 
-  const [state, setState] = useState({
-    habits: defaultHabits,
+  const [state, setState] = useState(() => ({
+    habits: createDefaultHabits(),
     rewards: defaultRewards,
     settings: defaultSettings,
     customQuotes: [],
@@ -538,7 +558,7 @@ export const AppProvider = ({ children }) => {
     manualAdjustment: 0, // Track manual MITHURA adjustments
     streakFreezes: 0,
     schemaVersion: SCHEMA_VERSION,
-  })
+  }))
   const [loading, setLoading] = useState(true)
   const [storageError, setStorageError] = useState(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -552,28 +572,26 @@ export const AppProvider = ({ children }) => {
       setStorageError(null)
       setLoadAttempt(attempt => attempt + 1)
     } else {
-      // A suspended fallback owner may have lost its lease. Never save its old
-      // state over changes made by the replacement owner.
-      if (storageError?.kind === 'locked' || storageError?.kind === 'conflict') {
-        let replacement
-        try {
-          await saveQueue.current
-          await editingSession.current?.release().catch(() => {})
-          editingSession.current = null
-          replacement = await openEditingSession(localforage)
-          const current = await localforage.getItem(STORAGE_KEY)
-          if (JSON.stringify(current) !== lastSaved.current) {
-            await replacement.release()
-            setStorageError({ kind: 'conflict', message: 'Another copy saved changes while this tab was inactive. Download this tab’s changes before closing it; the newer saved data has been left untouched.' })
-            return
-          }
-          await editingSession.current?.release()
-          editingSession.current = replacement
-        } catch (error) {
-          await replacement?.release()
-          setStorageError({ kind: 'locked', message: error.message })
+      // Reopen failed connections, but never replace a newer saved version
+      // with this tab's unsaved snapshot when retrying a failed write.
+      let replacement
+      try {
+        await saveQueue.current
+        await editingSession.current?.release().catch(() => {})
+        editingSession.current = null
+        replacement = await openEditingSession(localforage)
+        const current = replacement.snapshot
+          ? replacement.snapshot[STORAGE_KEY] : await localforage.getItem(STORAGE_KEY)
+        if (JSON.stringify(current ?? null) !== lastSaved.current && JSON.stringify(current ?? null) !== JSON.stringify(state)) {
+          await replacement.release()
+          setStorageError({ kind: 'conflict', message: 'Another copy saved different changes. Download this tab’s unsaved changes before reloading; the newer saved data has been left untouched.' })
           return
         }
+        editingSession.current = replacement
+      } catch (error) {
+        await replacement?.release().catch(() => {})
+        setStorageError({ kind: 'save', message: error.message })
+        return
       }
       // Retry the in-memory changes, never reload over an unsaved check-in.
       setSaveAttempt(attempt => attempt + 1)
@@ -597,8 +615,9 @@ export const AppProvider = ({ children }) => {
         const session = await openEditingSession(localforage)
         if (!active) { await session.release(); return }
         editingSession.current = session
-        const saved = await loadStoredState(localforage, migrateData)
-        lastSaved.current = JSON.stringify(await localforage.getItem(STORAGE_KEY))
+        lastSaved.current = JSON.stringify((session.snapshot
+          ? session.snapshot[STORAGE_KEY] : await localforage.getItem(STORAGE_KEY)) ?? null)
+        const saved = await loadStoredState(localforage, migrateData, session.snapshot)
         if (!active) return
         if (saved !== null) setState(saved)
         else setState(previous => prepareEarnings(previous))
@@ -608,11 +627,11 @@ export const AppProvider = ({ children }) => {
       } catch (error) {
         await editingSession.current?.release().catch(() => {})
         editingSession.current = null
-        if (active) setStorageError({ kind: error.name === 'StorageBusyError' ? 'locked' : 'load', message: error.message, recovery: error.recovery })
+        if (active) setStorageError({ kind: 'load', message: error.message, recovery: error.recovery })
       }
     }
-    // StrictMode can start and cancel a load immediately. Complete its release
-    // before acquiring the next session, so it cannot lock itself out.
+    // StrictMode can start and cancel a load immediately. Finish cleanup
+    // before opening the next storage connection.
     loadQueue.current = loadQueue.current.then(load)
     return () => {
       active = false
@@ -627,27 +646,6 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     if (loading) return
     let active = true
-    const renew = () => editingSession.current?.renew().catch(error => {
-      if (active) setStorageError({ kind: error.name === 'StorageConflictError' ? 'conflict' : 'locked', message: error.message })
-    })
-    const relinquish = () => {
-      // Best effort for older browsers; expiry also recovers an abrupt close.
-      saveQueue.current.then(() => editingSession.current?.release()).catch(() => {})
-    }
-    const timer = setInterval(renew, 5000)
-    window.addEventListener('focus', renew)
-    window.addEventListener('pagehide', relinquish)
-    return () => {
-      active = false
-      clearInterval(timer)
-      window.removeEventListener('focus', renew)
-      window.removeEventListener('pagehide', relinquish)
-    }
-  }, [loading])
-
-  useEffect(() => {
-    if (loading) return
-    let active = true
     // Preserve write order even when IndexedDB is slow. Every queued snapshot
     // includes earlier edits; an old save must never finish after a newer save.
     saveQueue.current = saveQueue.current
@@ -657,7 +655,7 @@ export const AppProvider = ({ children }) => {
         if (active) setStorageError(null)
       })
       .catch((error) => {
-        if (active) setStorageError({ kind: error.name === 'StorageConflictError' ? 'conflict' : error.name === 'StorageBusyError' ? 'locked' : 'save', message: error.message })
+        if (active) setStorageError({ kind: error.name === 'StorageConflictError' ? 'conflict' : 'save', message: error.message })
       })
     return () => { active = false }
   }, [state, loading, saveAttempt])
@@ -670,8 +668,8 @@ export const AppProvider = ({ children }) => {
   }, [state.settings?.theme])
 
   const { habits, points: lifetimePoints, bonusDays, globalStreak } = useMemo(
-    () => deriveStats(state.habits, state.settings, today, state.streakEarnings),
-    [state.habits, state.settings, state.streakEarnings, today],
+    () => deriveStats(state.habits, state.settings, today, state.streakEarnings, state.suppressedDailyBonuses),
+    [state.habits, state.settings, state.streakEarnings, state.suppressedDailyBonuses, today],
   )
 
   const pointsSpent = useMemo(
@@ -691,6 +689,13 @@ export const AppProvider = ({ children }) => {
       const newBadges = checkBadgesEarned(habits, lifetimePoints)
       const existingBadgeIds = new Set((prev.earnedBadges || []).map((b) => b.id))
       const badgesToAdd = newBadges.filter((b) => !existingBadgeIds.has(b.id))
+      const badgeEvidence = { ...prev.badgeEvidence }
+      for (const habit of prev.habits) {
+        for (const event of getBadgeEvents(habit, today)) {
+          const id = 'streak-badge:' + event.id
+          if (badgesToAdd.some(b => b.id === id)) badgeEvidence[id] = requirementsFor(event, prev)
+        }
+      }
 
       const updatedHabits = prev.habits.map((habit) => {
         const updated = habits.find((h) => h.id === habit.id)
@@ -706,11 +711,12 @@ export const AppProvider = ({ children }) => {
       const hasStreakUpdates = updatedHabits.some((habit, idx) => habit !== prev.habits[idx])
 
       if (!badgesToAdd.length && !hasStreakUpdates) {
-        return reconcileStreakEarnings(prev, prev, today)
+        return recordMithuraChanges(prev, reconcileStreakEarnings(prev, prev, today), today)
       }
 
       return {
-        ...reconcileStreakEarnings(prev, prev, today),
+        ...recordMithuraChanges(prev, reconcileStreakEarnings(prev, prev, today), today),
+        badgeEvidence,
         earnedBadges: badgesToAdd.length > 0 ? [...(prev.earnedBadges || []), ...badgesToAdd] : prev.earnedBadges,
         habits: hasStreakUpdates ? updatedHabits : prev.habits,
       }
@@ -740,15 +746,20 @@ export const AppProvider = ({ children }) => {
     adjustMithura,
   } = createAppActions({ setState: updater => setState(previous => {
     const next = typeof updater === 'function' ? updater(previous) : updater
-    return reconcileStreakEarnings(previous, next)
+    return recordMithuraChanges(previous, reconcileBadgeCorrections(previous, reconcileStreakEarnings(previous, next)))
   }) })
+
+  const habitEarnings = useMemo(() => new Map(state.habits.map(habit => [habit.id,
+    habitMithura({ habits: state.habits, settings: state.settings, streakEarnings: state.streakEarnings }, habit.id),
+  ])), [state.habits, state.settings, state.streakEarnings])
 
   const value = {
     loading,
     storageError,
     retryStorage,
     downloadRecovery,
-    habits,
+    habits: habits.map(h => ({ ...h, mithuraEarned: habitEarnings.get(h.id) || 0 })),
+    mithuraHistory: state.mithuraHistory?.entries || [],
     points,
     lifetimePoints,
     pointsSpent,
@@ -759,7 +770,7 @@ export const AppProvider = ({ children }) => {
     customQuotes: state.customQuotes,
     quoteOfDay,
     claimedRewards: state.claimedRewards,
-    earnedBadges: state.earnedBadges,
+    earnedBadges: activeEarnedBadges(state, lifetimePoints),
     badgeDefinitions: BADGE_DEFINITIONS,
     streakFreezes: state.streakFreezes || 0,
     streakFreezeCost: STREAK_FREEZE_COST,

@@ -69,7 +69,7 @@ The current manifest and service worker use root-relative paths. A subpath deplo
 ## PWA Notes
 
 - Install prompt availability depends on browser support and engagement rules
-- Updates activate after open copies close. Reopen online once, then verify offline use. Some browsers need up to 30 seconds before Retry can acquire the previous editing lock.
+- Updates activate after open copies close. Reopen online once, then verify offline use. The single-tab editing restriction has been removed; reopening does not wait for an editing lock.
 
 ## Quick Troubleshooting
 

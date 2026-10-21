@@ -27,6 +27,7 @@ it('L08: awards the same milestone in two separate runs, with no duplicate on re
   expect(badges).toHaveLength(2)
   expect(new Set(badges.map(b => b.id)).size).toBe(2)
   act(() => app.result.current.toggleCompletion('real-habit', '2026-10-23', false))
+  expect(app.result.current.earnedBadges.filter(b => b.badgeId === 'streak-3')).toHaveLength(1)
   act(() => app.result.current.toggleCompletion('real-habit', '2026-10-23', true))
   expect(app.result.current.earnedBadges.filter(b => b.badgeId === 'streak-3')).toHaveLength(2)
   await act(async () => {})

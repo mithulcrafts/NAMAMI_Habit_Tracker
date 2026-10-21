@@ -9,7 +9,7 @@ vi.mock('localforage', () => ({ default: { config: vi.fn(), getItem: vi.fn(), se
 vi.mock('../src/utils/editingSession', () => ({ openEditingSession: vi.fn() }))
 let storage, sessions
 const KEY = 'namami-state-v1'
-const busy = () => Object.assign(new Error('Another editor owns storage'), { name: 'StorageBusyError' })
+const disconnected = () => new Error('Storage connection closed')
 const wrapper = ({ children }) => <AppProvider>{children}</AppProvider>
 beforeEach(() => {
   storage = memoryStorage({ [KEY]: makeState() })
@@ -22,25 +22,25 @@ beforeEach(() => {
   })
 })
 
-it('reacquires ownership without losing unsaved edits when the saved version is unchanged', async () => {
+it('reopens a failed storage connection without losing unsaved edits when the saved version is unchanged', async () => {
   const app = renderHook(() => useApp(), { wrapper })
   await waitFor(() => expect(app.result.current.loading).toBe(false))
   await act(async () => {})
-  sessions[0].save.mockRejectedValue(busy())
+  sessions[0].save.mockRejectedValue(disconnected())
   act(() => app.result.current.updateHabit('real-habit', { name: 'Unsaved' }))
-  await waitFor(() => expect(app.result.current.storageError?.kind).toBe('locked'))
+  await waitFor(() => expect(app.result.current.storageError?.kind).toBe('save'))
   await act(async () => app.result.current.retryStorage())
   await waitFor(() => expect(storage.records.get(KEY).habits[0].name).toBe('Unsaved'))
   expect(app.result.current.storageError).toBeNull()
 })
 
-it('keeps both versions intact when another editor has saved since ownership was lost', async () => {
+it('keeps both versions intact when another copy has saved since a write failed', async () => {
   const app = renderHook(() => useApp(), { wrapper })
   await waitFor(() => expect(app.result.current.loading).toBe(false))
   await act(async () => {})
-  sessions[0].save.mockRejectedValue(busy())
+  sessions[0].save.mockRejectedValue(disconnected())
   act(() => app.result.current.updateHabit('real-habit', { name: 'Unsaved' }))
-  await waitFor(() => expect(app.result.current.storageError?.kind).toBe('locked'))
+  await waitFor(() => expect(app.result.current.storageError?.kind).toBe('save'))
   const latest = makeState({ customQuotes: ['Saved in another tab'] })
   storage.records.set(KEY, latest)
   await act(async () => app.result.current.retryStorage())

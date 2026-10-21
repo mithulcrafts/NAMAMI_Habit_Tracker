@@ -142,6 +142,8 @@ export const Dashboard = ({
               habitName={habit.name}
               goalType={habit.goalType}
               goalTarget={habit.goalTarget}
+              goalHistory={habit.goalHistory}
+              goalChanges={habit.goalChanges}
               dailyValueHistory={habit.dailyValueHistory}
               freezeDates={habit.freezeDates}
             />

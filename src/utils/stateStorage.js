@@ -25,6 +25,18 @@ export const validateStoredState = (saved) => {
   for (const key of ['claimedRewards', 'customQuotes', 'earnedBadges']) {
     if (saved[key] !== undefined && !Array.isArray(saved[key])) throw new Error(`Cannot read saved ${key}.`)
   }
+  if (saved.suppressedDailyBonuses !== undefined && (!isRecord(saved.suppressedDailyBonuses) ||
+      Object.values(saved.suppressedDailyBonuses).some(ids => !isStringList(ids)))) {
+    throw new Error('Saved daily bonus corrections cannot be read safely. The original data has been kept.')
+  }
+  if (saved.mithuraHistory !== undefined && (!isRecord(saved.mithuraHistory) || saved.mithuraHistory.version !== 1 ||
+      !Array.isArray(saved.mithuraHistory.entries) || saved.mithuraHistory.entries.some(entry =>
+        !isRecord(entry) || typeof entry.id !== 'string' || !Number.isFinite(entry.amount)))) {
+    throw new Error('Saved MITHURA history cannot be read safely. The original data has been kept.')
+  }
+  for (const field of ['badgeEvidence', 'revokedBadgeIds']) {
+    if (saved[field] !== undefined && !isRecord(saved[field])) throw new Error(`Cannot read saved ${field}.`)
+  }
   if (saved.streakEarnings !== undefined) {
     const journal = saved.streakEarnings
     if (!isRecord(journal) || journal.version !== 1 || !Number.isFinite(journal.opening) || journal.opening < 0 ||
@@ -38,7 +50,7 @@ export const validateStoredState = (saved) => {
     if (!isRecord(habit) || typeof habit.id !== 'string' || !habit.id || typeof habit.name !== 'string') {
       throw new Error('A saved habit cannot be read safely.')
     }
-    for (const key of ['history', 'dailyValueHistory', 'freezeDates', 'streakMilestones']) {
+    for (const key of ['history', 'dailyValueHistory', 'freezeDates', 'streakMilestones', 'goalHistory', 'goalChanges']) {
       if (habit[key] != null && !isRecord(habit[key])) throw new Error(`Cannot read saved habit ${key}.`)
     }
     for (const field of ['badgePeriods', 'badgeCoverage']) {
@@ -55,11 +67,12 @@ export const validateStoredState = (saved) => {
   }
 }
 
-export const loadStoredState = async (storage, migrate) => {
+export const loadStoredState = async (storage, migrate, snapshot) => {
+  const read = key => snapshot && Object.hasOwn(snapshot, key) ? snapshot[key] : storage.getItem(key)
   for (const key of STORAGE_KEYS) {
-    const saved = await storage.getItem(key)
+    const saved = await read(key)
     if (key === STORAGE_KEY) {
-      const protectedCopy = await storage.getItem(PROTECTED_KEY)
+      const protectedCopy = await read(PROTECTED_KEY)
       if (protectedCopy != null && JSON.stringify(saved ?? null) !== JSON.stringify(protectedCopy)) {
         throw new StorageConflictError(saved ?? null, protectedCopy)
       }

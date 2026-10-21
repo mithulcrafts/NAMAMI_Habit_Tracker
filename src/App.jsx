@@ -1,4 +1,5 @@
 import './App.css'
+import { BadgeNotifications } from './components/BadgeNotifications'
 import { useEffect, useReducer, useRef } from 'react'
 import { AppProvider, useApp } from './context/AppContext'
 import { Home } from './pages/Home'
@@ -37,6 +38,7 @@ const Shell = () => {
     points,
     lifetimePoints,
     pointsSpent,
+    mithuraHistory,
     bonusDays,
     globalStreak,
     rewards,
@@ -115,11 +117,11 @@ const Shell = () => {
     }
   }
 
-  if (['load', 'locked', 'conflict'].includes(storageError?.kind)) {
+  if (storageError?.kind === 'load') {
     return (
       <div className="min-h-screen p-6" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
         <div role="alert" className="mx-auto max-w-xl space-y-3">
-          <h1 className="text-xl font-semibold">{storageError.kind === 'load' ? 'Your habits could not be loaded' : 'This copy is not editable'}</h1>
+          <h1 className="text-xl font-semibold">Your habits could not be loaded</h1>
           <p>Saving is paused to protect your existing data. Do not clear the app's site data.</p>
           <p>{storageError.message}</p>
           <button type="button" className="rounded-md border px-4 py-2" onClick={retryStorage}>Retry</button>
@@ -141,6 +143,7 @@ const Shell = () => {
         lifetimePoints={lifetimePoints}
         pointsSpent={pointsSpent}
         bonusDays={bonusDays}
+        mithuraHistory={mithuraHistory}
         globalStreak={globalStreak}
         earnedBadges={earnedBadges}
         quoteOfDay={quoteOfDay}
@@ -244,13 +247,16 @@ const Shell = () => {
           </div>
         </div>
 
-        {storageError?.kind === 'save' && (
+        {['save', 'conflict'].includes(storageError?.kind) && (
           <div role="alert" className="rounded-md border p-3" style={{ color: 'var(--text-primary)' }}>
             <p>Your latest changes could not be saved. Keep this app open and retry.</p>
             <p>{storageError.message}</p>
             <button type="button" className="mt-2 rounded-md border px-4 py-2" onClick={retryStorage}>Retry</button>
+            {storageError.kind === 'conflict' && <button type="button" className="ml-2 rounded-md border px-4 py-2" onClick={downloadRecovery}>Download this tab's changes</button>}
           </div>
         )}
+
+        <BadgeNotifications badges={earnedBadges} definitions={badgeDefinitions} />
 
         {/* Page Content */}
         {pageContent}

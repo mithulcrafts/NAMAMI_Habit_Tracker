@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import localforage from 'localforage'
 import { AppProvider, useApp } from '../src/context/AppContext'
-import { currentStreak, getHabitPeriods, getGlobalPeriods } from '../src/utils/schedule'
+import { currentStreak, getHabitPeriods, getGlobalPeriods, getCompletedGlobalPeriods } from '../src/utils/schedule'
 import { makeHabit, makeState, memoryStorage } from './fixtures'
 vi.mock('../src/utils/editingSession', () => ({ openEditingSession: async storage => ({
   save: state => storage.setItem('namami-state-v1', state), renew: async () => {}, release: async () => {},
@@ -75,4 +75,14 @@ it('provider preserves all raw logs, amounts, freezes, and unknown fields while 
   expect(saved.claimedRewards).toEqual(raw.claimedRewards)
   expect(saved.manualAdjustment).toBe(raw.manualAdjustment)
   expect(saved.extraStateField).toEqual(raw.extraStateField)
+})
+
+it('sparse bonus history matches calendar calculation across daily, custom and weekly tasks', () => {
+  const tasks = [
+    habit({ id: 'daily', history: { '2026-10-20': true, '2026-10-23': true, '2026-10-24': true } }),
+    habit({ id: 'weekly', frequency: 'weekly', history: { '2026-10-20': true } }),
+    habit({ id: 'custom', frequency: 'custom', customDays: [5], history: { '2026-10-23': true } }),
+  ]
+  expect(getCompletedGlobalPeriods(tasks, '2026-10-24'))
+    .toEqual(getGlobalPeriods(tasks, '2026-10-24').filter(period => period.completed))
 })

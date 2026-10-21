@@ -3,6 +3,8 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import localforage from 'localforage'
 import CalendarHeatmap from 'react-calendar-heatmap'
 import { AppProvider, useApp } from '../src/context/AppContext'
+import { HabitCard } from '../src/components/HabitCard'
+import { goalOnDate } from '../src/utils/habitProgress'
 import { Heatmap } from '../src/components/Heatmap'
 import { GlobalHeatmap } from '../src/components/GlobalHeatmap'
 import { todayKey, getPastDate } from '../src/utils/date'
@@ -81,4 +83,33 @@ it('aggregates recorded results consistently in the overall heatmap', () => {
   ]} />)
   const props = CalendarHeatmap.mock.calls.at(-1)[0]
   expect(props.values.find(v => v.date === todayKey()).count).toBe(1)
+})
+
+it.each([3, 4, 5])('shows %s/3 on old duration logs after changing the goal to 5', async value => {
+  const yesterday = getPastDate(1)
+  storage.records.set(KEY, makeState({ habits: [makeHabit({ goalType: 'duration', goalTarget: 3,
+    history: { [yesterday]: true }, dailyValueHistory: { [yesterday]: value }, freezeDates: {} })] }))
+  const app = await mount()
+  act(() => app.result.current.updateHabit('real-habit', { goalTarget: 5 }))
+  const card = render(<HabitCard habit={app.result.current.habits[0]} selectedDateKey={yesterday} />)
+  expect(card.getByText(`${value} / 3 minutes`, { exact: false })).toBeTruthy()
+  act(() => app.result.current.toggleCompletion('real-habit', todayKey(), true, 5))
+  expect(goalOnDate(app.result.current.habits[0], todayKey()).goalTarget).toBe(5)
+  await act(async () => {})
+  app.unmount()
+  const reopened = await mount()
+  expect(goalOnDate(reopened.result.current.habits[0], yesterday).goalTarget).toBe(3)
+  expect(goalOnDate(reopened.result.current.habits[0], todayKey()).goalTarget).toBe(5)
+})
+
+it('uses the old goal for backfilled days and the new goal for a new log today', async () => {
+  storage.records.set(KEY, makeState({ habits: [makeHabit({ goalType: 'duration', goalTarget: 3,
+    history: {}, dailyValueHistory: {}, freezeDates: {} })] }))
+  const app = await mount()
+  act(() => app.result.current.updateHabit('real-habit', { goalTarget: 5 }))
+  act(() => app.result.current.toggleCompletion('real-habit', getPastDate(2), true, 3))
+  act(() => app.result.current.toggleCompletion('real-habit', todayKey(), false, 3))
+  expect(app.result.current.habits[0].history[getPastDate(2)]).toBe(true)
+  expect(app.result.current.habits[0].history[todayKey()]).toBe(false)
+  expect(goalOnDate(app.result.current.habits[0], getPastDate(2)).goalTarget).toBe(3)
 })

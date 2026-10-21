@@ -58,7 +58,7 @@ it('a new streak can earn again, but unchecking and rechecking cannot duplicate 
   for (const day of [15, 16, 17, 21, 22, 23]) log(app, `2026-10-${day}`)
   expect(app.result.current.lifetimePoints).toBe(194)
   log(app, '2026-10-23', false)
-  expect(app.result.current.lifetimePoints).toBe(164) // The corrected log loses its 10+20, earned streak bonuses remain.
+  expect(app.result.current.lifetimePoints).toBe(157) // The corrected log loses 10+20 and its dependent 2+5 streak bonuses.
   log(app, '2026-10-23')
   expect(app.result.current.lifetimePoints).toBe(194)
   await act(async () => {})

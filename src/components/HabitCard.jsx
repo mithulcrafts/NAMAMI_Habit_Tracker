@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { todayKey } from '../utils/date'
-import { isHabitCompletedOnDate } from '../utils/habitProgress'
+import { isHabitCompletedOnDate, currentGoal, goalOnDate } from '../utils/habitProgress'
 
 const getThemeClasses = () => {
   const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
@@ -34,6 +34,8 @@ export const HabitCard = ({
   
   // Use selectedDateKey instead of today
   const dateKey = selectedDateKey || today
+  const recordedGoal = goalOnDate(habit, dateKey)
+  const loggingGoal = dateKey === today ? currentGoal(habit) : recordedGoal
   const friendlyLabel = selectedDateLabel || dateKey
   const relative = relativeLabel || (isToday ? 'Today' : 'Selected date')
   const doneToday = habit.history?.[dateKey]
@@ -53,7 +55,7 @@ export const HabitCard = ({
       alert('Please enter a number of 0 or more.')
       return
     }
-    onToggle(habit.id, dateKey, value >= (habit.goalTarget || 1), value)
+    onToggle(habit.id, dateKey, value >= (loggingGoal.goalTarget || 1), value)
     setValueInput('')
   }
 
@@ -96,9 +98,9 @@ export const HabitCard = ({
         {!habit.isDailyHabit && (
           <span className="rounded-full bg-slate-800 px-3 py-1">Target: {habit.targetDays} days</span>
         )}
-        {habit.goalType !== 'binary' && (
+        {recordedGoal.goalType !== 'binary' && (
           <span className="rounded-full bg-slate-800 px-3 py-1">
-            {habit.goalType === 'count' ? 'Count' : 'Duration'}: {habit.goalTarget}
+            {recordedGoal.goalType === 'count' ? 'Count' : 'Duration'}: {recordedGoal.goalTarget}
           </span>
         )}
       </div>
@@ -111,7 +113,7 @@ export const HabitCard = ({
       </div>
 
       <div className="mt-3 flex flex-col gap-2">
-        {habit.goalType === 'binary' ? (
+        {loggingGoal.goalType === 'binary' ? (
           <button
             onClick={() => onToggle(habit.id, dateKey, !doneToday)}
             className={`rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-soft transition ${
@@ -125,7 +127,7 @@ export const HabitCard = ({
             <input
               type="number"
               min="0"
-              placeholder={`Enter ${habit.goalType === 'count' ? 'count' : 'minutes'}`}
+              placeholder={`Enter ${loggingGoal.goalType === 'count' ? 'count' : 'minutes'}`}
               value={valueInput}
               onChange={(e) => setValueInput(e.target.value)}
               className="flex-1 rounded-md border border-white/10 bg-slate-900 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-brand-400 focus:ring-brand-400"
@@ -139,11 +141,11 @@ export const HabitCard = ({
             </button>
           </div>
         )}
-        {habit.goalType !== 'binary' && todayValue !== null && (
+        {recordedGoal.goalType !== 'binary' && todayValue !== null && (
           <div className={`rounded-md px-3 py-2 text-sm font-semibold ${
             goalMet ? 'bg-emerald-500/15 text-emerald-200' : 'bg-amber-500/15 text-amber-200'
           }`}>
-            {todayValue} / {habit.goalTarget} {habit.goalType === 'count' ? 'completed' : 'minutes'}
+            {todayValue} / {recordedGoal.goalTarget} {recordedGoal.goalType === 'count' ? 'completed' : 'minutes'}
             {goalMet && ' ✓ Goal met!'}
           </div>
         )}

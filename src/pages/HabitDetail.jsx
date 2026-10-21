@@ -1,3 +1,4 @@
+import { MithuraHistory } from '../components/MithuraHistory'
 import { Heatmap } from '../components/Heatmap'
 import { ProgressCharts } from '../components/ProgressCharts'
 import { Badges } from '../components/Badges'
@@ -9,6 +10,7 @@ export const HabitDetail = ({
   habit,
   points,
   earnedBadges,
+  mithuraHistory = [],
   onClose,
   onUpdateHabitGamification,
 }) => {
@@ -64,6 +66,13 @@ export const HabitDetail = ({
       </div>
 
       <div className="mt-3 glass rounded-xl p-4">
+        <p className="text-xs uppercase tracking-widest text-brand-100">MITHURA earned from this habit</p>
+        <p className="text-2xl font-bold text-white">{habit.mithuraEarned ?? 0}</p>
+        <p className="text-xs text-slate-400">Completions and habit streak bonuses. Shared all-tasks bonuses appear in the main MITHURA history.</p>
+      </div>
+      <div className="mt-3"><MithuraHistory entries={mithuraHistory} /></div>
+
+      <div className="mt-3 glass rounded-xl p-4">
         <div className="flex items-center justify-between text-sm text-slate-400">
           <span>
             {habit.isDailyHabit ? 'ONGOING DAILY HABIT' : `TARGET: ${habit.targetDays} DAYS`} · FREQUENCY:{' '}
@@ -87,6 +96,8 @@ export const HabitDetail = ({
           habitName={habit.name}
           goalType={habit.goalType}
           goalTarget={habit.goalTarget}
+              goalHistory={habit.goalHistory}
+              goalChanges={habit.goalChanges}
           dailyValueHistory={habit.dailyValueHistory}
           freezeDates={habit.freezeDates}
         />
@@ -101,7 +112,7 @@ export const HabitDetail = ({
       </div>
 
       <div className="mt-4">
-        <Badges maxStreak={habit.streak} points={points} earnedBadges={earnedBadges} habitId={habit.id} />
+        <Badges frequency={habit.frequency} maxStreak={habit.streak} points={points} earnedBadges={earnedBadges} habitId={habit.id} />
       </div>
 
       <div id="widget" className="mt-4 glass rounded-xl p-3">
