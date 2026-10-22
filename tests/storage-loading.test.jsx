@@ -97,12 +97,15 @@ describe('D01: successful hydration is required before saving', () => {
     expect(storage.records.get(KEY).habits).toEqual([])
   })
 
-  it('seeds samples only after all keys were successfully read as absent', async () => {
+  it('initializes empty state only after all keys were successfully read as absent', async () => {
     storage.records.clear()
     const app = mount()
     await ready(app)
     await waitFor(() => expect(storage.records.has(KEY)).toBe(true))
-    expect(storage.records.get(KEY).habits[0].name).toBe('Morning Walk')
+    expect(storage.records.get(KEY).habits).toEqual([])
+    expect(app.result.current.points).toBe(0)
+    expect(app.result.current.earnedBadges).toEqual([])
+    expect(app.result.current.mithuraHistory).toEqual([])
     expect(storage.getItem).toHaveBeenCalledWith('namami-state')
   })
 

@@ -8,9 +8,11 @@ export const shiftDate = (key, days) => {
   return formatDate(date)
 }
 const validDate = key => /^\d{4}-\d{2}-\d{2}$/.test(key) && Number.isFinite(localDate(key).getTime())
-export const habitStart = (habit, today = todayKey()) =>
-  [habit.createdAt, ...getRecordedDates(habit), ...Object.keys(habit.freezeDates || {})]
-    .filter(key => typeof key === 'string' && validDate(key) && key <= today).sort()[0] ?? today
+export const habitStart = (habit, today = todayKey()) => {
+  const anchor = validDate(habit.startDate) ? habit.startDate : habit.createdAt
+  return [anchor, ...getRecordedDates(habit), ...Object.keys(habit.freezeDates || {})]
+    .filter(key => typeof key === 'string' && validDate(key)).sort()[0] ?? today
+}
 
 export const isScheduledDay = (habit, key) => habit.frequency !== 'custom' ||
   (habit.customDays || []).includes(localDate(key).getDay())

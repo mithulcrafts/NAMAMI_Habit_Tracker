@@ -121,6 +121,7 @@ it('never shows days-to-go on an unlocked historical badge', () => {
   expect(within(card).getByText('UNLOCKED')).toBeTruthy()
   expect(within(card).getByText('Earned')).toBeTruthy()
   expect(within(card).queryByText(/days to go/)).toBeNull()
+  expect(screen.queryByText(/100\+ MITHURA/i)).toBeNull()
 })
 
 it('announces new badges, supports dismissal, and does not replay notices on reload', () => {
@@ -168,8 +169,25 @@ it('records a weekly deadline bonus once when the date advances, including after
   expect(totalHistory(reopened)).toBe(30)
 })
 
-it('recovers the default prechecked three-day habit badge without changing its logs', async () => {
+it('starts fresh with no habits, no history, and zero MITHURA balance', async () => {
   storage.records.clear()
+  const app = await mount()
+  expect(app.result.current.habits).toEqual([])
+  expect(app.result.current.points).toBe(0)
+  expect(app.result.current.lifetimePoints).toBe(0)
+  expect(app.result.current.earnedBadges).toEqual([])
+  expect(app.result.current.mithuraHistory).toEqual([])
+})
+
+it('recovers an existing prechecked three-day habit badge without changing its logs', async () => {
+  storage.records.set('namami-state-v1', makeState({
+    habits: [habit({
+      id: 'habit-1',
+      name: 'Morning Walk',
+      history: { '2026-10-21': true, '2026-10-22': true, '2026-10-23': true },
+      createdAt: '2026-10-21',
+    })],
+  }))
   const app = await mount()
   expect(app.result.current.habits.find(h => h.id === 'habit-1').totalCompleted).toBe(3)
   expect(app.result.current.earnedBadges.some(b => b.habitId === 'habit-1' && b.badgeId === 'streak-3')).toBe(true)

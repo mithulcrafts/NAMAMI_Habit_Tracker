@@ -1,7 +1,8 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import localforage from 'localforage'
 import { AppProvider, useApp } from '../src/context/AppContext'
+import { HabitForm } from '../src/components/HabitForm'
 import { currentStreak, getHabitPeriods, getGlobalPeriods, getCompletedGlobalPeriods } from '../src/utils/schedule'
 import { makeHabit, makeState, memoryStorage } from './fixtures'
 vi.mock('../src/utils/editingSession', () => ({ openEditingSession: async storage => ({
@@ -85,4 +86,30 @@ it('sparse bonus history matches calendar calculation across daily, custom and w
   ]
   expect(getCompletedGlobalPeriods(tasks, '2026-10-24'))
     .toEqual(getGlobalPeriods(tasks, '2026-10-24').filter(period => period.completed))
+})
+
+it('uses startDate for past and future habit due-date calculations', () => {
+  const existing = habit({ id: 'a', createdAt: '2026-10-20', history: { '2026-10-21': true, '2026-10-22': true } })
+  const future = habit({ id: 'b', createdAt: '2026-10-21', startDate: '2026-10-25' })
+  // Future-dated habit is not due on 2026-10-21 or 2026-10-22, so all-tasks bonus still completes.
+  expect(getCompletedGlobalPeriods([existing, future], '2026-10-22').map(p => p.key)).toEqual(['2026-10-21', '2026-10-22'])
+  expect(getHabitPeriods(future, '2026-10-22')).toEqual([])
+
+  // Past startDate makes the habit due from startDate onward even if createdAt is later.
+  const backdated = habit({ id: 'c', createdAt: '2026-10-22', startDate: '2026-10-21' })
+  expect(getCompletedGlobalPeriods([existing, backdated], '2026-10-22')).toEqual([])
+  expect(getHabitPeriods(backdated, '2026-10-22').map(p => p.key)).toEqual(['2026-10-21', '2026-10-22'])
+})
+
+it('submits and edits startDate in HabitForm', () => {
+  const onSave = vi.fn()
+  const { unmount } = render(<HabitForm onSave={onSave} />)
+  fireEvent.change(screen.getByLabelText(/HABIT NAME/i), { target: { value: 'Yoga' } })
+  fireEvent.change(screen.getByLabelText(/START DATE/i), { target: { value: '2026-12-10' } })
+  fireEvent.click(screen.getByRole('button', { name: /save|create|add/i }))
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Yoga', startDate: '2026-12-10' }))
+
+  unmount()
+  render(<HabitForm onSave={onSave} initial={{ name: 'Yoga', startDate: '2026-11-20' }} />)
+  expect(screen.getByLabelText(/START DATE/i).value).toBe('2026-11-20')
 })

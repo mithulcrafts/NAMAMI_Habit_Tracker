@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import localforage from 'localforage'
 import { generalQuotes, gitaQuotes } from '../data/quotes'
 import {
-  formatDate,
   todayKey,
 } from '../utils/date'
 
@@ -27,55 +26,6 @@ const getHabitColor = (id) => {
   const hash = id.charCodeAt(0) + id.charCodeAt(id.length - 1)
   return colors[hash % colors.length]
 }
-
-const createDefaultHabits = () => [
-  {
-    id: 'habit-1',
-    name: 'Morning Walk',
-    description: '20-minute mindful walk to start the day',
-    frequency: 'daily',
-    customDays: [],
-    isDailyHabit: true,
-    targetDays: null,
-    habitColor: '#38bdf8',
-    useGlobalGamification: true,
-    customPoints: 10,
-    customStreakBonuses: { 3: 2, 7: 5, 30: 10 },
-    goalType: 'binary',
-    goalTarget: null,
-    dailyValueHistory: {},
-    history: {
-      [todayKey()]: true,
-      [formatDate(new Date(Date.now() - 86400000))]: true,
-      [formatDate(new Date(Date.now() - 2 * 86400000))]: true,
-    },
-    createdAt: todayKey(),
-    previousStreak: 0,
-    streakMilestones: {},
-    freezeDates: {},
-  },
-  {
-    id: 'habit-2',
-    name: 'Reading',
-    description: 'Read 10 pages of a book',
-    frequency: 'custom',
-    customDays: [1, 3, 5],
-    isDailyHabit: false,
-    targetDays: 20,
-    habitColor: '#c084fc',
-    useGlobalGamification: true,
-    customPoints: 10,
-    customStreakBonuses: { 3: 2, 7: 5, 30: 10 },
-    goalType: 'binary',
-    goalTarget: null,
-    dailyValueHistory: {},
-    history: {},
-    createdAt: todayKey(),
-    previousStreak: 0,
-    streakMilestones: {},
-    freezeDates: {},
-  },
-]
 
 const defaultRewards = [
   { id: 'reward-1', name: 'Coffee treat', requiredPoints: 50, deleted: false },
@@ -303,6 +253,7 @@ const createAppActions = ({ setState }) => {
       id: crypto.randomUUID(),
       history: {},
       createdAt: todayKey(),
+      startDate: data.startDate || todayKey(),
       isDailyHabit: data.isDailyHabit ?? true,
       targetDays: data.isDailyHabit ? null : data.targetDays,
       habitColor: getHabitColor(crypto.randomUUID()),
@@ -549,7 +500,7 @@ export const AppProvider = ({ children }) => {
   localforage.config({ name: 'namami', storeName: 'state' }) // Keep storage location stable across releases
 
   const [state, setState] = useState(() => ({
-    habits: createDefaultHabits(),
+    habits: [],
     rewards: defaultRewards,
     settings: defaultSettings,
     customQuotes: [],
