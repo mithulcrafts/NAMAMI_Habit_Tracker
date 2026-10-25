@@ -93,3 +93,19 @@ export const loadStoredState = async (storage, migrate, snapshot) => {
   }
   return null
 }
+
+/** Request browser persistent storage to reduce eviction risk without blocking startup. */
+export const ensurePersistentStorage = async (storage = globalThis?.navigator?.storage) => {
+  if (!storage || typeof storage.persist !== 'function') {
+    return { supported: false, persisted: false }
+  }
+  try {
+    if (typeof storage.persisted === 'function' && await storage.persisted()) {
+      return { supported: true, persisted: true }
+    }
+    const persisted = Boolean(await storage.persist())
+    return { supported: true, persisted }
+  } catch {
+    return { supported: true, persisted: false }
+  }
+}

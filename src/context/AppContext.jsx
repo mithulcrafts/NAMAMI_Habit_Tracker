@@ -5,7 +5,7 @@ import {
   todayKey,
 } from '../utils/date'
 
-import { loadStoredState, STORAGE_KEY } from '../utils/stateStorage'
+import { ensurePersistentStorage, loadStoredState, STORAGE_KEY } from '../utils/stateStorage'
 import { pickHabitConfiguration } from '../utils/habitConfiguration'
 import { openEditingSession } from '../utils/editingSession'
 import { isValidRewardCost, isValidScoringPatch } from '../utils/scoringValidation'
@@ -512,6 +512,7 @@ export const AppProvider = ({ children }) => {
   }))
   const [loading, setLoading] = useState(true)
   const [storageError, setStorageError] = useState(null)
+  const [storagePersistence, setStoragePersistence] = useState({ supported: false, persisted: null })
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [saveAttempt, setSaveAttempt] = useState(0)
   const saveQueue = useRef(Promise.resolve())
@@ -557,6 +558,14 @@ export const AppProvider = ({ children }) => {
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
+
+  useEffect(() => {
+    let active = true
+    ensurePersistentStorage().then((status) => {
+      if (active) setStoragePersistence(status)
+    })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -707,6 +716,7 @@ export const AppProvider = ({ children }) => {
   const value = {
     loading,
     storageError,
+    storagePersistence,
     retryStorage,
     downloadRecovery,
     habits: habits.map(h => ({ ...h, mithuraEarned: habitEarnings.get(h.id) || 0 })),
