@@ -1,7 +1,14 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { isValidScoringPatch } from '../utils/scoringValidation'
 
-export const Settings = ({ settings, onUpdate, onAdjustMithura }) => {
+export const Settings = ({
+  settings,
+  onUpdate,
+  onAdjustMithura,
+  storagePersistence,
+  onExportBackup,
+  onImportBackup,
+}) => {
   const [local, setLocal] = useState(() => ({ ...settings }))
 
   const handleSave = () => {
@@ -103,6 +110,12 @@ export const Settings = ({ settings, onUpdate, onAdjustMithura }) => {
 
       <MithuraAdjustment onAdjust={onAdjustMithura} />
 
+      <DataBackupSection
+        storagePersistence={storagePersistence}
+        onExportBackup={onExportBackup}
+        onImportBackup={onImportBackup}
+      />
+
       <button
         onClick={handleSave}
         className="rounded-md bg-brand-500 px-4 py-2 text-sm font-bold uppercase tracking-wider text-white hover:bg-brand-400"
@@ -156,6 +169,100 @@ const MithuraAdjustment = ({ onAdjust }) => {
           Adjust
         </button>
       </div>
+    </div>
+  )
+}
+
+const persistenceSummary = (storagePersistence) => {
+  if (storagePersistence?.persisted) {
+    return 'Storage protection: Active (persistent storage granted by browser).'
+  }
+  if (storagePersistence?.supported === false) {
+    return 'Storage protection: Unavailable in this browser — export a backup regularly.'
+  }
+  return 'Storage protection: Not guaranteed by browser — export a backup regularly.'
+}
+
+const DataBackupSection = ({ storagePersistence, onExportBackup, onImportBackup }) => {
+  const fileInputRef = useRef(null)
+  const [feedback, setFeedback] = useState(null)
+
+  const handleExport = async () => {
+    if (!onExportBackup) return
+    try {
+      const result = await onExportBackup()
+      if (result?.status === 'cancelled') {
+        setFeedback({ kind: 'info', text: 'Backup export cancelled.' })
+      } else if (result?.status === 'shared') {
+        setFeedback({ kind: 'info', text: 'Backup shared.' })
+      } else {
+        setFeedback({ kind: 'info', text: 'Backup downloaded.' })
+      }
+    } catch (error) {
+      setFeedback({ kind: 'error', text: error?.message || 'Could not export backup.' })
+    }
+  }
+
+  const handleFileChange = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !onImportBackup) return
+    try {
+      const text = await file.text()
+      const confirmed = typeof window === 'undefined' || typeof window.confirm !== 'function' ||
+        window.confirm('Restore data from this backup? This will replace your current local data.')
+      if (!confirmed) {
+        setFeedback({ kind: 'info', text: 'Backup restore cancelled.' })
+        return
+      }
+      const { habitsCount } = onImportBackup(text)
+      setFeedback({ kind: 'info', text: `Restored ${habitsCount} habit${habitsCount === 1 ? '' : 's'} from backup.` })
+    } catch (error) {
+      setFeedback({ kind: 'error', text: error?.message || 'Could not restore backup.' })
+    }
+  }
+
+  return (
+    <div className="mt-4 glass rounded-xl p-4">
+      <p className="text-sm font-bold uppercase tracking-wider text-white">💾 DATA BACKUP & STORAGE</p>
+      <p className="mt-1 text-xs text-slate-400">{persistenceSummary(storagePersistence)}</p>
+      <p className="mt-1 text-xs text-slate-400">
+        Export saves a .json backup (via Share to Drive/Files on mobile or download). Import restores from a saved .json backup.
+      </p>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={handleExport}
+          className="rounded-md bg-brand-500 px-4 py-2 text-sm font-bold uppercase tracking-wider text-white hover:bg-brand-400"
+        >
+          Export Backup
+        </button>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="rounded-md border border-cyan-400/30 bg-slate-900/40 px-4 py-2 text-sm font-bold uppercase tracking-wider text-white hover:border-cyan-400/60"
+        >
+          Import Backup
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          aria-label="Import backup file"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+      </div>
+
+      {feedback && (
+        <p
+          role={feedback.kind === 'error' ? 'alert' : 'status'}
+          className={`mt-2 text-xs ${feedback.kind === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}
+        >
+          {feedback.text}
+        </p>
+      )}
     </div>
   )
 }

@@ -34,6 +34,9 @@ const Shell = () => {
     storageError,
     retryStorage,
     downloadRecovery,
+    storagePersistence,
+    exportBackup,
+    importBackup,
     habits,
     points,
     lifetimePoints,
@@ -176,7 +179,14 @@ const Shell = () => {
         onDeleteReward={deleteReward}
       />
     ) : currentPage === 'settings' ? (
-      <Settings settings={settings} onUpdate={updateSettings} onAdjustMithura={adjustMithura} />
+      <Settings
+        settings={settings}
+        onUpdate={updateSettings}
+        onAdjustMithura={adjustMithura}
+        storagePersistence={storagePersistence}
+        onExportBackup={exportBackup}
+        onImportBackup={importBackup}
+      />
     ) : null
 
   return (

@@ -6,6 +6,7 @@ import {
 } from '../utils/date'
 
 import { ensurePersistentStorage, loadStoredState, STORAGE_KEY } from '../utils/stateStorage'
+import { exportBackupFile, parseBackupText } from '../utils/backup'
 import { pickHabitConfiguration } from '../utils/habitConfiguration'
 import { openEditingSession } from '../utils/editingSession'
 import { isValidRewardCost, isValidScoringPatch } from '../utils/scoringValidation'
@@ -713,12 +714,22 @@ export const AppProvider = ({ children }) => {
     habitMithura({ habits: state.habits, settings: state.settings, streakEarnings: state.streakEarnings }, habit.id),
   ])), [state.habits, state.settings, state.streakEarnings])
 
+  const exportBackup = () => exportBackupFile(state)
+
+  const importBackup = (text) => {
+    const restored = prepareEarnings(parseBackupText(text, migrateData))
+    setState(restored)
+    return { habitsCount: restored.habits.length }
+  }
+
   const value = {
     loading,
     storageError,
     storagePersistence,
     retryStorage,
     downloadRecovery,
+    exportBackup,
+    importBackup,
     habits: habits.map(h => ({ ...h, mithuraEarned: habitEarnings.get(h.id) || 0 })),
     mithuraHistory: state.mithuraHistory?.entries || [],
     points,
