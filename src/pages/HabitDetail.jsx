@@ -1,28 +1,24 @@
+import { MithuraHistory } from '../components/MithuraHistory'
 import { Heatmap } from '../components/Heatmap'
 import { ProgressCharts } from '../components/ProgressCharts'
 import { Badges } from '../components/Badges'
 import { HabitGamificationPanel } from '../components/HabitGamificationPanel'
 import { formatDate, todayKey } from '../utils/date'
+import { getRecordedDates, isHabitCompletedOnDate } from '../utils/habitProgress'
 
 export const HabitDetail = ({
   habit,
   points,
   earnedBadges,
+  mithuraHistory = [],
   onClose,
   onUpdateHabitGamification,
 }) => {
   if (!habit) return null
   
-  const completionRate = habit.isDailyHabit ? habit.streak * 10 : Math.min(100, Math.round((habit.totalCompleted / habit.targetDays) * 100)) || 0
-  const lastCheck = Object.keys(habit.history || {})
-    .filter((d) => {
-      if (habit.goalType === 'binary') {
-        return habit.history[d] === true
-      } else {
-        const value = habit.dailyValueHistory?.[d] ?? 0
-        return value >= (habit.goalTarget || 1)
-      }
-    })
+  const completionRate = habit.completionRate ?? 0
+  const lastCheck = getRecordedDates(habit)
+    .filter(d => isHabitCompletedOnDate(habit, d))
     .sort()
     .pop()
 
@@ -57,7 +53,7 @@ export const HabitDetail = ({
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <div className="glass rounded-xl p-3">
           <p className="text-xs uppercase tracking-widest text-brand-100">STREAK</p>
-          <p className="text-2xl font-bold text-white">{habit.streak} days</p>
+          <p className="text-2xl font-bold text-white">{habit.streak} {habit.frequency === 'weekly' ? 'weeks' : 'days'}</p>
         </div>
         <div className="glass rounded-xl p-3">
           <p className="text-xs uppercase tracking-widest text-brand-100">TOTAL COMPLETED</p>
@@ -70,16 +66,24 @@ export const HabitDetail = ({
       </div>
 
       <div className="mt-3 glass rounded-xl p-4">
+        <p className="text-xs uppercase tracking-widest text-brand-100">MITHURA earned from this habit</p>
+        <p className="text-2xl font-bold text-white">{habit.mithuraEarned ?? 0}</p>
+        <p className="text-xs text-slate-400">Completions and habit streak bonuses. Shared all-tasks bonuses appear in the main MITHURA history.</p>
+      </div>
+      <div className="mt-3"><MithuraHistory entries={mithuraHistory} /></div>
+
+      <div className="mt-3 glass rounded-xl p-4">
         <div className="flex items-center justify-between text-sm text-slate-400">
           <span>
             {habit.isDailyHabit ? 'ONGOING DAILY HABIT' : `TARGET: ${habit.targetDays} DAYS`} · FREQUENCY:{' '}
             {habit.frequency.toUpperCase()}
           </span>
-          <span>LAST DONE: {lastCheck ? formatDate(new Date(lastCheck)) : '—'}</span>
+          <span>LAST DONE: {lastCheck ? formatDate(lastCheck) : '—'}</span>
         </div>
         <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-800">
           <div
             className="h-full rounded-full bg-gradient-to-r from-brand-400 to-accent"
+            title={habit.isDailyHabit ? "Completion across the last 30 scheduled periods; unfinished current periods are excluded." : "Completion toward your target."}
             style={{ width: `${completionRate}%` }}
           />
         </div>
@@ -92,6 +96,8 @@ export const HabitDetail = ({
           habitName={habit.name}
           goalType={habit.goalType}
           goalTarget={habit.goalTarget}
+              goalHistory={habit.goalHistory}
+              goalChanges={habit.goalChanges}
           dailyValueHistory={habit.dailyValueHistory}
           freezeDates={habit.freezeDates}
         />
@@ -106,7 +112,7 @@ export const HabitDetail = ({
       </div>
 
       <div className="mt-4">
-        <Badges maxStreak={habit.streak} points={points} earnedBadges={earnedBadges} habitId={habit.id} />
+        <Badges frequency={habit.frequency} maxStreak={habit.streak} points={points} earnedBadges={earnedBadges} habitId={habit.id} />
       </div>
 
       <div id="widget" className="mt-4 glass rounded-xl p-3">

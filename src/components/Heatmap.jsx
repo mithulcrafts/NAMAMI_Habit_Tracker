@@ -1,7 +1,8 @@
 import CalendarHeatmap from 'react-calendar-heatmap'
+import { isHabitCompletedOnDate, goalOnDate } from '../utils/habitProgress'
 import 'react-calendar-heatmap/dist/styles.css'
 
-export const Heatmap = ({ history, habitColor, habitName, goalType, goalTarget, dailyValueHistory, freezeDates }) => {
+export const Heatmap = ({ history, habitColor, habitName, goalType, goalTarget, dailyValueHistory, freezeDates, goalHistory, goalChanges }) => {
   const patternId = `freeze-${habitColor?.slice(1) || 'default'}`
   const endDate = new Date()
   const startDate = new Date()
@@ -25,13 +26,11 @@ export const Heatmap = ({ history, habitColor, habitName, goalType, goalTarget, 
     while (cursor <= end) {
       const key = formatDateString(cursor)
       const frozen = (freezeDates || {})[key] === true
-      if (goalType === 'binary') {
-        const done = (history || {})[key] === true
-        vals.push({ date: key, count: done ? 1 : 0, frozen })
-      } else {
-        const value = (dailyValueHistory || {})[key] ?? 0
-        vals.push({ date: key, count: value, frozen })
-      }
+      const habit = { history, goalType, goalTarget, dailyValueHistory, goalHistory, goalChanges }
+      const goal = goalOnDate(habit, key)
+      const done = isHabitCompletedOnDate(habit, key)
+      const count = goal.goalType === 'binary' ? (done ? 1 : 0) : (dailyValueHistory?.[key] ?? 0)
+      vals.push({ date: key, count, done, frozen, ...goal })
       cursor.setDate(cursor.getDate() - -1) // increment by 1 day
     }
     return vals
@@ -73,21 +72,24 @@ export const Heatmap = ({ history, habitColor, habitName, goalType, goalTarget, 
             classForValue={(val) => {
               if (!val) return 'color-empty'
               if (val.frozen) return 'color-freeze'
+              if (val.done) return 'color-github-4'
               if (!val.count) return 'color-empty'
               
               // For binary habits, just show full intensity
-              if (goalType === 'binary') return 'color-github-4'
+              if (val.goalType === 'binary') return 'color-github-4'
               
               // For numeric goals, scale intensity based on count
-              const target = goalTarget || 1
+              const target = val.goalTarget || 1
               const ratio = val.count / target
               
-              if (ratio >= 1) return 'color-github-4' // Met or exceeded goal
+              // Only a recorded completion receives full intensity. A lower
+              // current target must not turn old partial progress into a success.
               if (ratio >= 0.75) return 'color-github-3' // 75% of goal
               if (ratio >= 0.5) return 'color-github-2' // 50% of goal
               if (ratio > 0) return 'color-github-1' // Some activity
               return 'color-empty'
             }}
+            titleForValue={val => val ? `${val.date}: ${val.goalType === 'binary' ? (val.done ? 'Completed' : 'Incomplete') : `${val.count}/${val.goalTarget} ${val.goalType === 'duration' ? 'minutes' : 'completed'}`}` : ''}
             gutterSize={2}
             showWeekdayLabels
           />

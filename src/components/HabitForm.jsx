@@ -1,5 +1,8 @@
 
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
+import { todayKey } from '../utils/date'
+import { pickHabitConfiguration } from '../utils/habitConfiguration'
+import { isValidScoringPatch } from '../utils/scoringValidation'
 
 const defaultData = {
   name: '',
@@ -31,6 +34,7 @@ const getInitialFormData = (initial) => {
   if (!initial) {
     return {
       ...defaultData,
+      startDate: todayKey(),
       customDays: [...defaultData.customDays],
       customStreakBonuses: { ...defaultData.customStreakBonuses },
     }
@@ -38,7 +42,8 @@ const getInitialFormData = (initial) => {
 
   return {
     ...defaultData,
-    ...initial,
+    ...pickHabitConfiguration(initial),
+    startDate: initial.startDate || initial.createdAt || todayKey(),
     customDays: [...(initial.customDays ?? defaultData.customDays)],
     customStreakBonuses: {
       ...defaultData.customStreakBonuses,
@@ -64,7 +69,7 @@ const getThemeClasses = () => {
 
 export const HabitForm = ({ onSave, onCancel, initial }) => {
 
-  const [form, setForm] = useState(initial || defaultData)
+  const [form, setForm] = useState(() => getInitialFormData(initial))
   const theme = getThemeClasses()
 
   const toggleDay = (index) => {
@@ -79,6 +84,10 @@ export const HabitForm = ({ onSave, onCancel, initial }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (!isValidScoringPatch(form)) {
+      alert('Please enter valid points and bonus amounts of 0 or more.')
+      return
+    }
     
     // Validation: goalTarget must be > 0 if goal type is not binary
     if (form.goalType !== 'binary' && (!form.goalTarget || form.goalTarget <= 0)) {
@@ -92,7 +101,7 @@ export const HabitForm = ({ onSave, onCancel, initial }) => {
       return
     }
     
-    const dataToSave = { ...form }
+    const dataToSave = { ...form, startDate: form.startDate || todayKey() }
     if (dataToSave.isDailyHabit) {
       delete dataToSave.targetDays
     }
@@ -102,7 +111,7 @@ export const HabitForm = ({ onSave, onCancel, initial }) => {
 
   // Check if form is valid for submission
   const isFormValid = () => {
-    if (!form.name.trim()) return false
+    if (!form.name.trim() || !form.startDate || !isValidScoringPatch(form)) return false
     if (form.goalType !== 'binary' && (!form.goalTarget || form.goalTarget <= 0)) return false
     if (!form.isDailyHabit && (!form.targetDays || form.targetDays <= 0)) return false
     return true
@@ -128,6 +137,18 @@ export const HabitForm = ({ onSave, onCancel, initial }) => {
           value={form.description}
           onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
           rows={2}
+        />
+      </div>
+
+      <div>
+        <label htmlFor="habit-start-date" className={`text-sm font-bold uppercase tracking-wider ${theme.labelText}`}>START DATE</label>
+        <input
+          id="habit-start-date"
+          type="date"
+          className={`mt-1 w-full rounded-md border ${theme.inputBorder} ${theme.inputBgDark} backdrop-blur px-3 py-2 text-sm ${theme.inputTextDark} focus:border-brand-400 focus:ring-brand-400`}
+          value={form.startDate}
+          onChange={(e) => setForm((p) => ({ ...p, startDate: e.target.value }))}
+          required
         />
       </div>
 

@@ -1,3 +1,4 @@
+import { MithuraHistory } from '../components/MithuraHistory'
 import { useCallback, useMemo, useState } from 'react'
 import { HabitCard } from '../components/HabitCard'
 import { HabitForm } from '../components/HabitForm'
@@ -8,6 +9,8 @@ import { Heatmap } from '../components/Heatmap'
 import { DateNavigator } from '../components/DateNavigator'
 import { HabitDetail } from './HabitDetail'
 import { todayKey, formatDate } from '../utils/date'
+import { useToday } from '../hooks/useToday'
+import { isHabitCompletedOnDate } from '../utils/habitProgress'
 
 export const Home = ({
   habits,
@@ -15,6 +18,7 @@ export const Home = ({
   lifetimePoints,
   pointsSpent,
   bonusDays,
+  mithuraHistory = [],
   globalStreak,
   earnedBadges,
   quoteOfDay,
@@ -30,10 +34,13 @@ export const Home = ({
   onUseStreakFreeze,
   onRemoveStreakFreeze,
 }) => {
+  const [showHistory, setShowHistory] = useState(false)
   const [editing, setEditing] = useState(null)
   const [openDetailHabitId, setOpenDetailHabitId] = useState(null)
-  const [selectedDate, setSelectedDate] = useState(new Date())
-  const today = todayKey()
+  // null follows Today across midnight; explicit historical selections stay put.
+  const [chosenDate, setSelectedDate] = useState(null)
+  const today = useToday()
+  const selectedDate = chosenDate ?? new Date(`${today}T00:00:00`)
   const selectedDateKey = formatDate(selectedDate)
   const isToday = selectedDateKey === today
   const selectedDateDisplay = selectedDate.toLocaleDateString('en-US', {
@@ -58,7 +65,7 @@ export const Home = ({
 
   const handlePreviousDay = useCallback(() => {
     setSelectedDate(prev => {
-      const newDate = new Date(prev)
+      const newDate = prev ? new Date(prev) : new Date()
       newDate.setDate(newDate.getDate() - 1)
       return newDate
     })
@@ -66,9 +73,9 @@ export const Home = ({
 
   const handleNextDay = useCallback(() => {
     setSelectedDate(prev => {
-      const newDate = new Date(prev)
+      const newDate = prev ? new Date(prev) : new Date()
       newDate.setDate(newDate.getDate() + 1)
-      return newDate
+      return formatDate(newDate) === todayKey() ? null : newDate
     })
   }, [])
 
@@ -77,17 +84,17 @@ export const Home = ({
     const [year, month, day] = value.split('-').map(Number)
     const parsed = new Date(year, month - 1, day)
     if (Number.isNaN(parsed.getTime())) return
-    setSelectedDate(parsed)
+    setSelectedDate(value === todayKey() ? null : parsed)
   }, [])
 
   const sortedHabits = useMemo(
     () =>
       [...habits].sort((a, b) => {
-        const doneA = a.history?.[today] ? 1 : 0
-        const doneB = b.history?.[today] ? 1 : 0
+        const doneA = isHabitCompletedOnDate(a, selectedDateKey) ? 1 : 0
+        const doneB = isHabitCompletedOnDate(b, selectedDateKey) ? 1 : 0
         return doneA === doneB ? b.streak - a.streak : doneA - doneB
       }),
-    [habits, today],
+    [habits, selectedDateKey],
   )
 
   return (
@@ -116,7 +123,10 @@ export const Home = ({
         pointsSpent={pointsSpent}
         bonusDays={bonusDays}
         globalStreak={globalStreak}
+        onOpenHistory={() => setShowHistory(value => !value)}
       />
+
+      {showHistory && <MithuraHistory entries={mithuraHistory} onClose={() => setShowHistory(false)} />}
 
       <GlobalHeatmap habits={habits} />
 
@@ -130,6 +140,8 @@ export const Home = ({
               habitName={habit.name}
               goalType={habit.goalType}
               goalTarget={habit.goalTarget}
+              goalHistory={habit.goalHistory}
+              goalChanges={habit.goalChanges}
               dailyValueHistory={habit.dailyValueHistory}
               freezeDates={habit.freezeDates}
             />
@@ -161,6 +173,7 @@ export const Home = ({
                     habit={openDetailHabit}
                     points={lifetimePoints}
                     earnedBadges={earnedBadges}
+                    mithuraHistory={mithuraHistory.filter(entry => entry.habitId === openDetailHabit.id)}
                     onUpdateHabitGamification={onUpdateHabitGamification}
                     onClose={() => setOpenDetailHabitId(null)}
                   />

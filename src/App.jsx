@@ -1,5 +1,6 @@
 import './App.css'
-import { useEffect, useReducer } from 'react'
+import { BadgeNotifications } from './components/BadgeNotifications'
+import { useEffect, useReducer, useRef } from 'react'
 import { AppProvider, useApp } from './context/AppContext'
 import { Home } from './pages/Home'
 import { RewardsPage } from './pages/RewardsPage'
@@ -30,10 +31,17 @@ const shellReducer = (state, action) => {
 const Shell = () => {
   const {
     loading,
+    storageError,
+    retryStorage,
+    downloadRecovery,
+    storagePersistence,
+    exportBackup,
+    importBackup,
     habits,
     points,
     lifetimePoints,
     pointsSpent,
+    mithuraHistory,
     bonusDays,
     globalStreak,
     rewards,
@@ -64,13 +72,25 @@ const Shell = () => {
   const [shellState, dispatch] = useReducer(shellReducer, initialShellState)
   const { currentPage, hydrated, installAvailable, installing } = shellState
 
+  const shortcutHandled = useRef(false)
+  useEffect(() => {
+    if (loading || !hydrated || shortcutHandled.current) return
+    const mode = new URLSearchParams(window.location.search).get('mode')
+    if (mode !== 'add' && mode !== 'checkins') return
+    const target = document.getElementById(mode === 'add' ? 'habit-name' : 'checkins')
+    if (!target) return
+    shortcutHandled.current = true
+    target.scrollIntoView?.({ block: 'center' })
+    if (mode === 'add') target.focus()
+  }, [loading, hydrated])
+
   // Remove splash screen when data is loaded
   useEffect(() => {
-    if (!loading && !hydrated) {
+    if ((!loading || storageError) && !hydrated) {
       dispatch({ type: 'setHydrated' })
       window._NAMAMI_HYDRATED?.()
     }
-  }, [loading, hydrated])
+  }, [loading, storageError, hydrated])
 
   useEffect(() => {
     const onReady = () => dispatch({ type: 'setInstallAvailable', payload: true })
@@ -95,11 +115,26 @@ const Shell = () => {
     try {
       await window.triggerInstall()
     } finally {
+      dispatch({ type: 'setInstallAvailable', payload: Boolean(window.__NAMAMI_INSTALL_READY) })
       dispatch({ type: 'setInstalling', payload: false })
     }
   }
 
-  if (!hydrated) {
+  if (storageError?.kind === 'load') {
+    return (
+      <div className="min-h-screen p-6" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+        <div role="alert" className="mx-auto max-w-xl space-y-3">
+          <h1 className="text-xl font-semibold">Your habits could not be loaded</h1>
+          <p>Saving is paused to protect your existing data. Do not clear the app's site data.</p>
+          <p>{storageError.message}</p>
+          <button type="button" className="rounded-md border px-4 py-2" onClick={retryStorage}>Retry</button>
+          {(!loading || storageError.recovery) && <button type="button" className="ml-2 rounded-md border px-4 py-2" onClick={downloadRecovery}>{loading ? 'Download recovery copies' : "Download this tab's changes"}</button>}
+        </div>
+      </div>
+    )
+  }
+
+  if (!hydrated || loading) {
     return null
   }
 
@@ -111,6 +146,7 @@ const Shell = () => {
         lifetimePoints={lifetimePoints}
         pointsSpent={pointsSpent}
         bonusDays={bonusDays}
+        mithuraHistory={mithuraHistory}
         globalStreak={globalStreak}
         earnedBadges={earnedBadges}
         quoteOfDay={quoteOfDay}
@@ -143,7 +179,14 @@ const Shell = () => {
         onDeleteReward={deleteReward}
       />
     ) : currentPage === 'settings' ? (
-      <Settings settings={settings} onUpdate={updateSettings} onAdjustMithura={adjustMithura} />
+      <Settings
+        settings={settings}
+        onUpdate={updateSettings}
+        onAdjustMithura={adjustMithura}
+        storagePersistence={storagePersistence}
+        onExportBackup={exportBackup}
+        onImportBackup={importBackup}
+      />
     ) : null
 
   return (
@@ -213,6 +256,17 @@ const Shell = () => {
             </div>
           </div>
         </div>
+
+        {['save', 'conflict'].includes(storageError?.kind) && (
+          <div role="alert" className="rounded-md border p-3" style={{ color: 'var(--text-primary)' }}>
+            <p>Your latest changes could not be saved. Keep this app open and retry.</p>
+            <p>{storageError.message}</p>
+            <button type="button" className="mt-2 rounded-md border px-4 py-2" onClick={retryStorage}>Retry</button>
+            {storageError.kind === 'conflict' && <button type="button" className="ml-2 rounded-md border px-4 py-2" onClick={downloadRecovery}>Download this tab's changes</button>}
+          </div>
+        )}
+
+        <BadgeNotifications badges={earnedBadges} definitions={badgeDefinitions} />
 
         {/* Page Content */}
         {pageContent}
