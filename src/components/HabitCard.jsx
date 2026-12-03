@@ -43,6 +43,7 @@ export const HabitCard = ({
   })
 
   const metaParts = []
+  if (habit.category && habit.category !== 'General') metaParts.push(habit.category)
   if (recordedGoal.goalType === 'count') metaParts.push(`${recordedGoal.goalTarget} items`)
   else if (recordedGoal.goalType === 'duration') metaParts.push(`${recordedGoal.goalTarget} min`)
   else metaParts.push(habit.frequency === 'weekly' ? 'Weekly' : habit.frequency === 'custom' ? 'Custom' : 'Daily')

@@ -36,6 +36,7 @@ export const Home = ({
   const [showHistory, setShowHistory] = useState(false)
   const [editing, setEditing] = useState(null)
   const [openDetailHabitId, setOpenDetailHabitId] = useState(null)
+  const [categoryFilter, setCategoryFilter] = useState('All')
   // null follows Today across midnight; explicit historical selections stay put.
   const [chosenDate, setSelectedDate] = useState(null)
   const today = useToday()
@@ -87,14 +88,23 @@ export const Home = ({
     setSelectedDate(value === todayKey() ? null : parsed)
   }, [])
 
+  const availableCategories = useMemo(() => {
+    const cats = new Set(habits.map((h) => h.category || 'General'))
+    return ['All', ...cats]
+  }, [habits])
+
+  const activeCategoryFilter = availableCategories.includes(categoryFilter) ? categoryFilter : 'All'
+
   const sortedHabits = useMemo(
     () =>
-      [...habits].sort((a, b) => {
-        const doneA = isHabitCompletedOnDate(a, selectedDateKey) ? 1 : 0
-        const doneB = isHabitCompletedOnDate(b, selectedDateKey) ? 1 : 0
-        return doneA === doneB ? b.streak - a.streak : doneA - doneB
-      }),
-    [habits, selectedDateKey],
+      [...habits]
+        .filter((h) => activeCategoryFilter === 'All' || (h.category || 'General') === activeCategoryFilter)
+        .sort((a, b) => {
+          const doneA = isHabitCompletedOnDate(a, selectedDateKey) ? 1 : 0
+          const doneB = isHabitCompletedOnDate(b, selectedDateKey) ? 1 : 0
+          return doneA === doneB ? b.streak - a.streak : doneA - doneB
+        }),
+    [habits, selectedDateKey, activeCategoryFilter],
   )
 
   return (
@@ -153,6 +163,29 @@ export const Home = ({
             </span>
           )}
         </div>
+
+        {availableCategories.length > 2 && (
+          <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Filter habits by category">
+            {availableCategories.map((cat) => {
+              const active = activeCategoryFilter === cat
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className="rounded-[4px] border px-2.5 py-1 font-meta text-[11px] uppercase tracking-wider transition-colors"
+                  style={{
+                    borderColor: active ? 'var(--accent)' : 'var(--border-color)',
+                    backgroundColor: active ? 'var(--accent)' : 'transparent',
+                    color: active ? 'var(--accent-ink)' : 'var(--text-secondary)',
+                  }}
+                >
+                  {cat}
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         <div>
           {sortedHabits.map((habit, idx) => (

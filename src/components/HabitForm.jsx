@@ -6,6 +6,7 @@ import { isValidScoringPatch } from '../utils/scoringValidation'
 const defaultData = {
   name: '',
   description: '',
+  category: 'General',
   frequency: 'daily',
   customDays: [],
   isDailyHabit: true,
@@ -16,6 +17,16 @@ const defaultData = {
   customPoints: 10,
   customStreakBonuses: { 3: 2, 7: 5, 30: 10 },
 }
+
+const CATEGORIES = [
+  'General',
+  'Health & Fitness',
+  'Learning',
+  'Mindfulness',
+  'Productivity',
+  'Finance',
+  'Personal',
+]
 
 const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const colorOptions = [
@@ -123,6 +134,20 @@ export const HabitForm = ({ onSave, onCancel, initial }) => {
           placeholder="Optional note or target summary"
           rows={2}
         />
+      </div>
+
+      <div>
+        <label htmlFor="habit-category" className={labelClass}>CATEGORY</label>
+        <select
+          id="habit-category"
+          className="mt-1.5 w-full px-3 py-2 text-sm"
+          value={form.category || 'General'}
+          onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
+        >
+          {CATEGORIES.map((cat) => (
+            <option key={cat} value={cat}>{cat}</option>
+          ))}
+        </select>
       </div>
 
       <div>

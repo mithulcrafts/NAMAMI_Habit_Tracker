@@ -34,9 +34,20 @@ it('shows the load error and Retry without exposing sample controls, then recove
 it('keeps Home, Rewards, Settings, habit creation, check-ins and theme saving working', async () => {
   render(<StrictMode><App /></StrictMode>)
   await screen.findByRole('button', { name: 'Home' })
+  const repoLink = screen.getByRole('link', { name: /namami github repository/i })
+  expect(repoLink.getAttribute('href')).toBe('https://github.com/mithulcrafts/NAMAMI_Habit_Tracker')
+
   fireEvent.change(screen.getByLabelText('HABIT NAME'), { target: { value: 'New test habit' } })
+  fireEvent.change(screen.getByLabelText('CATEGORY'), { target: { value: 'Learning' } })
   fireEvent.click(screen.getByRole('button', { name: /^add habit$/i }))
   await waitFor(() => expect(storage.records.get(KEY).habits).toHaveLength(2))
+  expect(storage.records.get(KEY).habits[1].category).toBe('Learning')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Learning' }))
+  expect(screen.getByText('New test habit')).toBeTruthy()
+  expect(screen.queryByText(makeState().habits[0].name)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'All' }))
+  expect(screen.getByText(makeState().habits[0].name)).toBeTruthy()
   fireEvent.click(screen.getAllByRole('button', { name: /mark done today/i })[0])
   await waitFor(() => expect(storage.records.get(KEY).habits.some(h => h.history[todayKey()])).toBe(true))
   fireEvent.click(screen.getByRole('button', { name: 'Rewards' }))

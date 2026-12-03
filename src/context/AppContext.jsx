@@ -255,6 +255,7 @@ const createAppActions = ({ setState }) => {
       history: {},
       createdAt: todayKey(),
       startDate: data.startDate || todayKey(),
+      category: data.category || 'General',
       isDailyHabit: data.isDailyHabit ?? true,
       targetDays: data.isDailyHabit ? null : data.targetDays,
       habitColor: getHabitColor(crypto.randomUUID()),

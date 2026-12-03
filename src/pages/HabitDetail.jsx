@@ -42,6 +42,7 @@ export const HabitDetail = ({
   const canFreezeToday = Boolean(onUseStreakFreeze) && !isCompletedToday && !isFrozenToday && streakFreezes > 0
 
   const subtitleParts = [habit.name]
+  if (habit.category) subtitleParts.push(habit.category)
   if (habit.goalType === 'count') subtitleParts.push(`${habit.goalTarget} items`)
   else if (habit.goalType === 'duration') subtitleParts.push(`${habit.goalTarget} min`)
   else subtitleParts.push(habit.frequency)
