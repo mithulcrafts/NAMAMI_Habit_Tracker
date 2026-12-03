@@ -1,130 +1,97 @@
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo:wght@400;500;600;700&family=Rajdhani:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700&family=Rajdhani:wght@500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
-  /* Cyberpunk color system */
-  --color-cyan: #00F5FF;
-  --color-purple: #B026FF;
-  --color-mint: #00FFA3;
-  --color-amber: #FFC857;
-  --color-text-primary: #E6F1FF;
-  --color-text-secondary: #7F8A9A;
-  --bg-primary: #05070A;
-  --bg-secondary: #0a0e14;
-  --bg-card: rgba(10, 14, 20, 0.4);
-  --text-primary: #E6F1FF;
-  --text-secondary: #7F8A9A;
-  --text-tertiary: #4a5568;
-  --border-color: rgba(0, 245, 255, 0.15);
-  --border-subtle: rgba(0, 245, 255, 0.08);
-  --hover-bg: rgba(0, 245, 255, 0.08);
-  --active-bg: rgba(0, 245, 255, 0.12);
-}
-
-/* Dark theme (default) - Cyberpunk style */
+:root,
 .dark {
-  --bg-primary: #05070A;
-  --bg-secondary: #0a0e14;
-  --bg-card: rgba(10, 14, 20, 0.4);
-  --text-primary: #E6F1FF;
-  --text-secondary: #7F8A9A;
-  --text-tertiary: #4a5568;
-  --border-color: rgba(0, 245, 255, 0.15);
-  --border-subtle: rgba(0, 245, 255, 0.08);
-  --hover-bg: rgba(0, 245, 255, 0.08);
-  --active-bg: rgba(0, 245, 255, 0.12);
   color-scheme: dark;
+  --bg-primary: #181715;
+  --bg-secondary: #24221F;
+  --bg-raised: #24221F;
+  --bg-card: #181715;
+  --text-primary: #F4F0E8;
+  --text-secondary: #B7B1A8;
+  --text-tertiary: #7A746C;
+  --border-color: #403D38;
+  --border-subtle: #2D2B27;
+  --hover-bg: #24221F;
+  --active-bg: #24221F;
+  --accent: #F26652;
+  --accent-hover: #FF7865;
+  --accent-ink: #181715;
+  --cell-empty: #2B2925;
+  --success: #F26652;
+  --danger: #F26652;
 }
 
-/* Light theme */
 .light {
-  --bg-primary: #f5f7fa;
-  --bg-secondary: #ffffff;
-  --bg-card: rgba(255, 255, 255, 0.95);
-  --text-primary: #1e293b;
-  --text-secondary: #64748b;
-  --text-tertiary: #94a3b8;
-  --border-color: rgba(51, 65, 85, 0.12);
-  --border-subtle: rgba(51, 65, 85, 0.08);
-  --hover-bg: rgba(51, 65, 85, 0.05);
-  --active-bg: rgba(51, 65, 85, 0.08);
-  --color-accent-light: #3b82f6;
-  --color-accent-secondary: #8b5cf6;
   color-scheme: light;
+  --bg-primary: #F7F4EC;
+  --bg-secondary: #EFECE2;
+  --bg-raised: #EFECE2;
+  --bg-card: #F7F4EC;
+  --text-primary: #161513;
+  --text-secondary: #666159;
+  --text-tertiary: #8C857A;
+  --border-color: #D6D0C4;
+  --border-subtle: #E5E0D5;
+  --hover-bg: #EFECE2;
+  --active-bg: #EFECE2;
+  --accent: #EF442F;
+  --accent-hover: #D93723;
+  --accent-ink: #FFFFFF;
+  --cell-empty: #E4DFD3;
+  --success: #EF442F;
+  --danger: #D93723;
 }
 
 body {
   @apply antialiased min-h-screen;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-family: 'Rajdhani', system-ui, sans-serif;
-  letter-spacing: 0.3px;
-  background-image: 
-    linear-gradient(to right, rgba(0, 245, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 245, 255, 0.03) 1px, transparent 1px);
-  background-size: 40px 40px;
-  background-position: 0 0, 0 0;
-}
-
-.light body {
-  background-image: 
-    linear-gradient(to right, rgba(51, 65, 85, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(51, 65, 85, 0.04) 1px, transparent 1px);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-image: none;
 }
 
 #root {
   @apply min-h-screen;
 }
 
-/* Glassmorphism effect - cyberpunk style */
+/* Flat editorial panels — replaces legacy .glass while keeping DOM hooks stable */
 .glass {
-  backdrop-filter: blur(14px) saturate(180%);
-  background-color: rgba(10, 14, 20, 0.35) !important;
-  border: 1px solid rgba(0, 245, 255, 0.15) !important;
-  box-shadow: 
-    0 0 20px rgba(0, 245, 255, 0.1),
-    inset 0 0 1px rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
+  background-color: var(--bg-primary) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: 6px;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
 }
 
-.glass:hover {
-  border-color: rgba(0, 245, 255, 0.25) !important;
-  box-shadow: 
-    0 0 30px rgba(0, 245, 255, 0.15),
-    inset 0 0 1px rgba(255, 255, 255, 0.1) !important;
+.surface-raised {
+  background-color: var(--bg-raised);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
 }
 
-.light .glass {
-  background-color: rgba(255, 255, 255, 0.7) !important;
-  border: 1px solid rgba(51, 65, 85, 0.15) !important;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08) !important;
+.rule-b {
+  border-bottom: 1px solid var(--border-color);
 }
 
-.light .glass:hover {
-  border-color: rgba(51, 65, 85, 0.25) !important;
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.12) !important;
+.rule-t {
+  border-top: 1px solid var(--border-color);
 }
 
-.card-hover {
-  @apply transition-all duration-200;
-  
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 0 30px rgba(0, 245, 255, 0.2) !important;
-    border-color: rgba(0, 245, 255, 0.25) !important;
-  }
+.font-editorial {
+  font-family: 'Barlow Condensed', 'Oswald', 'Arial Narrow', system-ui, sans-serif;
+  letter-spacing: -0.02em;
 }
 
-.light .card-hover:hover {
-  box-shadow: 0 8px 25px rgba(51, 65, 85, 0.15) !important;
-  border-color: rgba(51, 65, 85, 0.2) !important;
+.font-meta {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Override hardcoded Tailwind classes with CSS variables */
+/* Override legacy Tailwind slate/white utilities cleanly across themes */
 .bg-slate-950 {
   background-color: var(--bg-primary) !important;
 }
@@ -133,15 +100,12 @@ body {
 .bg-slate-900\/70,
 .bg-slate-900\/80,
 .bg-slate-900\/90,
-.bg-slate-900\/50 {
-  background-color: var(--bg-card) !important;
-  backdrop-filter: blur(14px);
-  border: 1px solid var(--border-color) !important;
-  box-shadow: 0 0 15px rgba(0, 245, 255, 0.08) !important;
-}
-
+.bg-slate-900\/60,
+.bg-slate-900\/50,
+.bg-slate-900\/40,
+.bg-slate-900\/30,
 .bg-slate-800 {
-  background-color: var(--active-bg) !important;
+  background-color: var(--bg-raised) !important;
 }
 
 .text-white,
@@ -162,48 +126,21 @@ body {
 
 .border-white\/5,
 .border-white\/10 {
-  border-color: var(--border-subtle) !important;
-}
-
-.hover\:border-white\/30:hover {
   border-color: var(--border-color) !important;
 }
 
-.hover\:bg-white\/5:hover {
-  background-color: var(--hover-bg) !important;
-}
-
-.hover\:text-white:hover {
-  color: var(--text-primary) !important;
-}
-
-/* Gradient backgrounds need special handling for light theme */
-.light .bg-gradient-to-br {
-  background: linear-gradient(to bottom right, var(--bg-card), var(--bg-secondary)) !important;
-}
-
-/* Theme-aware input styles with cyberpunk aesthetic */
+/* Inputs — flat raised Fieldnotes surfaces */
 input[type="text"],
 input[type="number"],
 input[type="date"],
 select,
 textarea {
-  background-color: rgba(10, 14, 20, 0.4) !important;
+  background-color: var(--bg-raised) !important;
   color: var(--text-primary) !important;
-  border: 1px solid rgba(0, 245, 255, 0.12) !important;
-  border-radius: 8px;
-  backdrop-filter: blur(10px);
-  font-family: 'Rajdhani', system-ui, sans-serif;
-  letter-spacing: 0.3px;
-}
-
-.light input[type="text"],
-.light input[type="number"],
-.light input[type="date"],
-.light select,
-.light textarea {
-  background-color: rgba(255, 255, 255, 0.8) !important;
-  border: 1px solid rgba(51, 65, 85, 0.15) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: 4px;
+  font-family: 'Inter', system-ui, sans-serif;
+  box-shadow: none !important;
 }
 
 input[type="text"]:focus,
@@ -211,401 +148,193 @@ input[type="number"]:focus,
 input[type="date"]:focus,
 select:focus,
 textarea:focus {
-  border-color: #00F5FF !important;
+  border-color: var(--accent) !important;
   outline: none;
-  box-shadow: 0 0 20px rgba(0, 245, 255, 0.3) !important;
+  box-shadow: none !important;
 }
 
-.light input[type="text"]:focus,
-.light input[type="number"]:focus,
-.light input[type="date"]:focus,
-.light select:focus,
-.light textarea:focus {
-  border-color: #3b82f6 !important;
-  box-shadow: 0 0 20px rgba(59, 130, 246, 0.2) !important;
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
 }
 
-/* Checkbox styles - cyberpunk */
-input[type="checkbox"] {
-  accent-color: #00F5FF;
-}
-
-.light input[type="checkbox"] {
-  accent-color: #3b82f6;
-}
-
-/* Placeholder text */
 ::placeholder {
-  color: var(--text-secondary) !important;
-  opacity: 0.7;
+  color: var(--text-tertiary) !important;
+  opacity: 1;
 }
 
-/* Brand color classes - cyberpunk cyan */
+/* Accent & primary action buttons */
+.btn-accent {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.btn-accent:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.btn-outline {
+  background-color: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+}
+
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--text-primary);
+  background-color: var(--bg-raised);
+}
+
 .bg-brand-500 {
-  background-color: #00F5FF !important;
-}
-
-.bg-brand-500\/20 {
-  background-color: rgba(0, 245, 255, 0.2) !important;
-}
-
-.bg-brand-500\/15 {
-  background-color: rgba(0, 245, 255, 0.15) !important;
+  background-color: var(--accent) !important;
+  color: var(--accent-ink) !important;
 }
 
 .hover\:bg-brand-400:hover {
-  background-color: #00d9e8 !important;
+  background-color: var(--accent-hover) !important;
+}
+
+.bg-brand-500\/20,
+.bg-brand-500\/15 {
+  background-color: var(--bg-raised) !important;
 }
 
 .text-brand-50,
-.text-brand-100 {
-  color: #00F5FF !important;
-}
-
-.light .text-brand-50,
-.light .text-brand-100 {
-  color: #0284c7 !important;
-}
-
+.text-brand-100,
 .text-brand-200 {
-  color: #7ff5ff !important;
-}
-
-.light .text-brand-200 {
-  color: #0369a1 !important;
-}
-
-.hover\:text-brand-100:hover {
-  color: #00F5FF !important;
-}
-
-.light .hover\:text-brand-100:hover {
-  color: #0284c7 !important;
+  color: var(--accent) !important;
 }
 
 .border-brand-400 {
-  border-color: #00F5FF !important;
+  border-color: var(--accent) !important;
 }
 
-/* Success/Mint green colors - cyberpunk */
-.bg-emerald-500 {
-  background-color: #00FFA3 !important;
+/* Calendar heatmap — crisp flat square cells */
+.react-calendar-heatmap rect {
+  rx: 2;
+  ry: 2;
+  stroke: none;
 }
 
-.hover\:bg-emerald-400:hover {
-  background-color: #00e68a !important;
-}
-
-.bg-emerald-500\/10 {
-  background-color: rgba(0, 255, 163, 0.1) !important;
-}
-
-.bg-emerald-500\/15 {
-  background-color: rgba(0, 255, 163, 0.15) !important;
-}
-
-.border-emerald-500\/30 {
-  border-color: rgba(0, 255, 163, 0.3) !important;
-}
-
-.text-emerald-200 {
-  color: #00FFA3 !important;
-}
-
-.light .text-emerald-200 {
-  color: #059669 !important;
-}
-
-/* Warning/Amber colors - cyberpunk */
-.bg-amber-500\/15 {
-  background-color: rgba(255, 200, 87, 0.15) !important;
-}
-
-.text-amber-200 {
-  color: #FFC857 !important;
-}
-
-.light .text-amber-200 {
-  color: #d97706 !important;
-}
-
-/* Danger/Red colors - cyberpunk purple accent */
-.text-red-200 {
-  color: #b026ff !important;
-}
-
-.light .text-red-200 {
-  color: #dc2626 !important;
-}
-
-.text-red-400 {
-  color: #d946ef !important;
-}
-
-.light .text-red-400 {
-  color: #dc2626 !important;
-}
-
-.border-red-500\/40 {
-  border-color: rgba(176, 38, 255, 0.4) !important;
-}
-
-.light .border-red-500\/40 {
-  border-color: rgba(220, 38, 38, 0.6) !important;
-}
-
-.hover\:border-red-400\/60:hover {
-  border-color: rgba(176, 38, 255, 0.6) !important;
-}
-
-.light .hover\:border-red-400\/60:hover {
-  border-color: rgba(185, 28, 28, 0.8) !important;
-}
-
-.hover\:border-red-500\/30:hover {
-  border-color: rgba(176, 38, 255, 0.3) !important;
-}
-
-.light .hover\:border-red-500\/30:hover {
-  border-color: rgba(220, 38, 38, 0.6) !important;
-}
-
-/* Slate hover states */
-.bg-slate-700,
-.hover\:bg-slate-700:hover {
-  background-color: var(--active-bg) !important;
-}
-
-/* Calendar heatmap - cyberpunk style */
 .react-calendar-heatmap .color-empty {
-  fill: rgba(0, 245, 255, 0.08) !important;
+  fill: var(--cell-empty) !important;
 }
 
-.light .react-calendar-heatmap .color-empty {
-  fill: #e2e8f0 !important;
-}
-
-/* Calendar heatmap colors - gradient from cyan to mint */
-.react-calendar-heatmap .color-github-1 {
-  fill: rgba(0, 245, 255, 0.25) !important;
-}
-
-.light .react-calendar-heatmap .color-github-1 {
-  fill: #bfdbfe !important;
-}
-
-.react-calendar-heatmap .color-github-2 {
-  fill: rgba(0, 245, 255, 0.5) !important;
-}
-
-.light .react-calendar-heatmap .color-github-2 {
-  fill: #93c5fd !important;
-}
-
+.react-calendar-heatmap .color-github-1,
+.react-calendar-heatmap .color-github-2,
+.react-calendar-heatmap .color-github-3,
 .react-calendar-heatmap .color-github-4 {
-  fill: #00F5FF !important;
+  fill: var(--accent) !important;
 }
 
-.light .react-calendar-heatmap .color-github-4 {
-  fill: #3b82f6 !important;
-}
+.react-calendar-heatmap .color-github-1 { opacity: 0.35; }
+.react-calendar-heatmap .color-github-2 { opacity: 0.55; }
+.react-calendar-heatmap .color-github-3 { opacity: 0.8; }
+.react-calendar-heatmap .color-github-4 { opacity: 1; }
 
-/* Calendar heatmap text/labels */
 .react-calendar-heatmap text {
   fill: var(--text-secondary) !important;
   font-size: 10px;
-  font-family: 'Rajdhani', system-ui, sans-serif;
-}
-
-/* Glow effects for various elements */
-.glow-cyan {
-  box-shadow: 0 0 20px rgba(0, 245, 255, 0.2);
-}
-
-.glow-purple {
-  box-shadow: 0 0 20px rgba(176, 38, 255, 0.2);
-}
-
-.glow-mint {
-  box-shadow: 0 0 20px rgba(0, 255, 163, 0.15);
-}
-
-/* Heading styles - bold and prominent */
-h1, h2, h3, h4, h5, h6 {
-  font-family: 'Orbitron', system-ui, sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-}
-
-/* Shadow adjustments for light theme */
-.light .shadow-soft {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08) !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
 }
 
 .date-display-safe {
   color: var(--text-primary) !important;
   -webkit-text-fill-color: var(--text-primary);
-  forced-color-adjust: none;
-  -webkit-font-smoothing: antialiased;
-}
-
-.date-nav-shell {
-  backdrop-filter: blur(14px) saturate(180%);
-  background-color: rgba(10, 14, 20, 0.35) !important;
-  border: 1px solid rgba(0, 245, 255, 0.15) !important;
-  box-shadow: 0 0 20px rgba(0, 245, 255, 0.1), inset 0 0 1px rgba(255, 255, 255, 0.1);
-}
-
-.light .date-nav-shell {
-  background-color: rgba(255, 255, 255, 0.7) !important;
-  border: 1px solid rgba(51, 65, 85, 0.15) !important;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08) !important;
 }
 
 .date-nav-btn {
-  border: 1px solid var(--border-subtle) !important;
-  background-color: var(--bg-card) !important;
+  border: 1px solid var(--border-color) !important;
+  background-color: transparent !important;
   color: var(--text-primary) !important;
-  -webkit-text-fill-color: var(--text-primary);
-  forced-color-adjust: none;
+  border-radius: 4px;
 }
 
-.date-nav-btn:hover {
-  border-color: var(--border-color) !important;
-  background-color: var(--hover-bg) !important;
+.date-nav-btn:hover:not(:disabled) {
+  border-color: var(--text-primary) !important;
+  background-color: var(--bg-raised) !important;
 }
 
 .date-nav-btn svg {
   stroke: var(--text-primary) !important;
 }
 
-.date-nav-arrow {
-  color: var(--text-primary) !important;
-  -webkit-text-fill-color: var(--text-primary);
-  font-size: 20px;
-  line-height: 1;
+/* Classic Cyberpunk Themes (retained as user-selectable options) */
+.cyber-dark {
+  color-scheme: dark;
+  --bg-primary: #05070A;
+  --bg-secondary: #0a0e14;
+  --bg-raised: rgba(10, 14, 20, 0.72);
+  --bg-card: rgba(10, 14, 20, 0.45);
+  --text-primary: #E6F1FF;
+  --text-secondary: #8B9BB0;
+  --text-tertiary: #5C6B7F;
+  --border-color: rgba(0, 245, 255, 0.2);
+  --border-subtle: rgba(0, 245, 255, 0.1);
+  --hover-bg: rgba(0, 245, 255, 0.08);
+  --active-bg: rgba(0, 245, 255, 0.14);
+  --accent: #00F5FF;
+  --accent-hover: #00D9E8;
+  --accent-ink: #05070A;
+  --cell-empty: rgba(0, 245, 255, 0.08);
+  --success: #00FFA3;
+  --danger: #B026FF;
 }
 
-/* Progress bar styling */
-progress {
-  accent-color: #00F5FF;
+.cyber-light {
+  color-scheme: light;
+  --bg-primary: #f5f7fa;
+  --bg-secondary: #ffffff;
+  --bg-raised: rgba(255, 255, 255, 0.88);
+  --bg-card: rgba(255, 255, 255, 0.92);
+  --text-primary: #1e293b;
+  --text-secondary: #64748b;
+  --text-tertiary: #94a3b8;
+  --border-color: rgba(51, 65, 85, 0.16);
+  --border-subtle: rgba(51, 65, 85, 0.09);
+  --hover-bg: rgba(59, 130, 246, 0.06);
+  --active-bg: rgba(59, 130, 246, 0.1);
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-ink: #ffffff;
+  --cell-empty: #e2e8f0;
+  --success: #10b981;
+  --danger: #dc2626;
 }
 
-.light progress {
-  accent-color: #3b82f6;
+.cyber-dark body,
+.cyber-dark > div {
+  background-image:
+    linear-gradient(to right, rgba(0, 245, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 245, 255, 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
-/* Neon borders */
-.border-neon {
-  border-color: rgba(0, 245, 255, 0.5);
+.cyber-light body,
+.cyber-light > div {
+  background-image:
+    linear-gradient(to right, rgba(51, 65, 85, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(51, 65, 85, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
-.border-neon:hover {
-  border-color: #00F5FF;
-  box-shadow: 0 0 15px rgba(0, 245, 255, 0.3);
+.cyber-dark .glass,
+.cyber-dark .surface-raised {
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 18px rgba(0, 245, 255, 0.08) !important;
+  border-radius: 10px;
 }
 
-.light .border-neon {
-  border-color: rgba(59, 130, 246, 0.5);
+.cyber-light .glass,
+.cyber-light .surface-raised {
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06) !important;
+  border-radius: 10px;
 }
 
-.light .border-neon:hover {
-  border-color: #3b82f6;
-  box-shadow: 0 0 15px rgba(59, 130, 246, 0.2);
-}
-
-/* Soft glow on active elements */
-.active-glow {
-  box-shadow: 0 0 15px rgba(0, 245, 255, 0.2);
-}
-
-.light .active-glow {
-  box-shadow: 0 0 15px rgba(59, 130, 246, 0.15);
-}
-
-/* HUD effect for numbers/stats */
-.hud-value {
+.cyber-dark .font-editorial,
+.cyber-light .font-editorial {
   font-family: 'Orbitron', 'Rajdhani', system-ui, sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: #00F5FF;
-  text-shadow: 0 0 10px rgba(0, 245, 255, 0.3);
-}
-
-.light .hud-value {
-  color: #3b82f6;
-  text-shadow: 0 0 8px rgba(59, 130, 246, 0.2);
-}
-
-/* Smooth transitions */
-* {
-  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
-}
-
-/* Override hardcoded Tailwind classes with CSS variables */
-.bg-slate-950 {
-  background-color: var(--bg-primary) !important;
-}
-
-.bg-slate-900,
-.bg-slate-900\/70,
-.bg-slate-900\/80,
-.bg-slate-900\/90,
-.bg-slate-900\/50 {
-  background-color: var(--bg-card) !important;
-}
-
-.bg-slate-800 {
-  background-color: var(--active-bg) !important;
-}
-
-.text-white,
-.text-slate-50,
-.text-slate-100,
-.text-slate-200 {
-  color: var(--text-primary) !important;
-}
-
-.text-slate-300,
-.text-slate-400 {
-  color: var(--text-secondary) !important;
-}
-
-.text-slate-500 {
-  color: var(--text-tertiary) !important;
-}
-
-.border-white\/5,
-.border-white\/10 {
-  border-color: var(--border-subtle) !important;
-}
-
-.hover\:border-white\/30:hover {
-  border-color: var(--border-color) !important;
-}
-
-.hover\:bg-white\/5:hover {
-  background-color: var(--hover-bg) !important;
-}
-
-.hover\:text-white:hover {
-  color: var(--text-primary) !important;
-}
-
-/* Gradient backgrounds need special handling for light theme */
-.light .bg-gradient-to-br {
-  background: linear-gradient(to bottom right, var(--bg-card), var(--bg-secondary)) !important;
-}
-
-/* Calendar heatmap text/labels */
-.react-calendar-heatmap text {
-  fill: var(--text-secondary) !important;
-  font-size: 10px;
-}
-
-/* Shadow adjustments for light theme */
-.light .shadow-soft {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08) !important;
 }

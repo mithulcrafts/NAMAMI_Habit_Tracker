@@ -5,7 +5,6 @@ import { HabitForm } from '../components/HabitForm'
 import { DashboardStats } from '../components/DashboardStats'
 import { QuoteCard } from '../components/QuoteCard'
 import { GlobalHeatmap } from '../components/GlobalHeatmap'
-import { Heatmap } from '../components/Heatmap'
 import { DateNavigator } from '../components/DateNavigator'
 import { HabitDetail } from './HabitDetail'
 import { todayKey, formatDate } from '../utils/date'
@@ -62,6 +61,7 @@ export const Home = ({
   })()
 
   const openDetailHabit = openDetailHabitId ? habits.find((h) => h.id === openDetailHabitId) : null
+  const openDetailIndex = openDetailHabit ? habits.findIndex((h) => h.id === openDetailHabit.id) : 0
 
   const handlePreviousDay = useCallback(() => {
     setSelectedDate(prev => {
@@ -99,6 +99,88 @@ export const Home = ({
 
   return (
     <div className="space-y-6">
+      {/* Editorial Date Hero + Slender Progress Bar */}
+      <div className="space-y-4">
+        <DateNavigator
+          selectedDateDisplay={selectedDateDisplay}
+          selectedDateKey={selectedDateKey}
+          relativeLabel={relativeLabel}
+          today={today}
+          isToday={isToday}
+          onPreviousDay={handlePreviousDay}
+          onNextDay={handleNextDay}
+          onDateChange={handleDateChange}
+        />
+
+        <DashboardStats
+          habits={habits}
+          points={points}
+          lifetimePoints={lifetimePoints}
+          pointsSpent={pointsSpent}
+          bonusDays={bonusDays}
+          globalStreak={globalStreak}
+          selectedDateKey={selectedDateKey}
+          onOpenHistory={() => setShowHistory(value => !value)}
+        />
+      </div>
+
+      {showHistory && <MithuraHistory entries={mithuraHistory} onClose={() => setShowHistory(false)} />}
+
+      {/* Focused Habit Detail View (replaces/expands inline when selected) */}
+      {openDetailHabit && (
+        <HabitDetail
+          habit={openDetailHabit}
+          habitIndex={openDetailIndex}
+          points={lifetimePoints}
+          earnedBadges={earnedBadges}
+          mithuraHistory={mithuraHistory.filter(entry => entry.habitId === openDetailHabit.id)}
+          streakFreezes={streakFreezes}
+          onUseStreakFreeze={onUseStreakFreeze}
+          onUpdateHabitGamification={onUpdateHabitGamification}
+          onClose={() => setOpenDetailHabitId(null)}
+        />
+      )}
+
+      {/* Main Numbered Habit List */}
+      <section id="checkins" className="space-y-2">
+        <div className="flex items-baseline justify-between border-b border-[var(--border-color)] pb-2">
+          <h2 className="font-editorial text-4xl font-extrabold leading-none tracking-tight" style={{ color: 'var(--text-primary)' }}>
+            Your habits.
+          </h2>
+          {habits.length > 0 && (
+            <span className="font-meta text-[11px] uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
+              {habits.length} ACTIVE
+            </span>
+          )}
+        </div>
+
+        <div>
+          {sortedHabits.map((habit, idx) => (
+            <HabitCard
+              key={habit.id}
+              habit={habit}
+              index={idx}
+              selectedDateKey={selectedDateKey}
+              isToday={isToday}
+              onToggle={onToggle}
+              onOpen={(id) => setOpenDetailHabitId(prev => (prev === id ? null : id))}
+              onEdit={(h) => setEditing(h)}
+              onDelete={onDeleteHabit}
+              streakFreezes={streakFreezes}
+              onUseStreakFreeze={onUseStreakFreeze}
+              onRemoveStreakFreeze={onRemoveStreakFreeze}
+            />
+          ))}
+
+          {!sortedHabits.length && (
+            <div className="border-b border-[var(--border-color)] py-6 text-sm" style={{ color: 'var(--text-secondary)' }}>
+              No habits yet. Add your first one to begin earning MITHURA.
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Quote Bar */}
       <QuoteCard
         quote={quoteOfDay}
         category={category}
@@ -106,103 +188,30 @@ export const Home = ({
         onAddCustom={onAddCustomQuote}
       />
 
-      <DateNavigator
-        selectedDateDisplay={selectedDateDisplay}
-        selectedDateKey={selectedDateKey}
-        today={today}
-        isToday={isToday}
-        onPreviousDay={handlePreviousDay}
-        onNextDay={handleNextDay}
-        onDateChange={handleDateChange}
-      />
-
-      <DashboardStats
-        habits={habits}
-        points={points}
-        lifetimePoints={lifetimePoints}
-        pointsSpent={pointsSpent}
-        bonusDays={bonusDays}
-        globalStreak={globalStreak}
-        onOpenHistory={() => setShowHistory(value => !value)}
-      />
-
-      {showHistory && <MithuraHistory entries={mithuraHistory} onClose={() => setShowHistory(false)} />}
-
-      <GlobalHeatmap habits={habits} />
-
-      {habits.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {habits.map((habit) => (
-            <Heatmap
-              key={`heatmap-${habit.id}`}
-              history={habit.history}
-              habitColor={habit.habitColor}
-              habitName={habit.name}
-              goalType={habit.goalType}
-              goalTarget={habit.goalTarget}
-              goalHistory={habit.goalHistory}
-              goalChanges={habit.goalChanges}
-              dailyValueHistory={habit.dailyValueHistory}
-              freezeDates={habit.freezeDates}
+      {/* Add / Edit Habit Panel + Overall Consistency */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="glass p-5">
+          <h3 className="font-editorial text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+            {editing ? `Edit: ${editing.name}` : 'Add habit'}
+          </h3>
+          <div className="mt-4">
+            <HabitForm
+              key={editing?.id ?? 'new-habit-form'}
+              initial={editing}
+              onSave={(data) => {
+                if (editing) {
+                  onEditHabit(editing.id, data)
+                } else {
+                  onAddHabit(data)
+                }
+                setEditing(null)
+              }}
+              onCancel={editing ? () => setEditing(null) : undefined}
             />
-          ))}
-        </div>
-      )}
+          </div>
+        </section>
 
-      <div id="checkins" className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-3">
-          {sortedHabits.map((habit) => (
-            <div key={habit.id}>
-              <HabitCard
-                habit={habit}
-                selectedDateKey={selectedDateKey}
-                isToday={isToday}
-                selectedDateLabel={selectedDateDisplay}
-                relativeLabel={relativeLabel}
-                onToggle={onToggle}
-                onOpen={() => setOpenDetailHabitId(habit.id)}
-                onEdit={(h) => setEditing(h)}
-                onDelete={onDeleteHabit}
-                streakFreezes={streakFreezes}
-                onUseStreakFreeze={onUseStreakFreeze}
-                onRemoveStreakFreeze={onRemoveStreakFreeze}
-              />
-              {openDetailHabitId === habit.id && openDetailHabit && (
-                <div className="mt-3">
-                  <HabitDetail
-                    habit={openDetailHabit}
-                    points={lifetimePoints}
-                    earnedBadges={earnedBadges}
-                    mithuraHistory={mithuraHistory.filter(entry => entry.habitId === openDetailHabit.id)}
-                    onUpdateHabitGamification={onUpdateHabitGamification}
-                    onClose={() => setOpenDetailHabitId(null)}
-                  />
-                </div>
-              )}
-            </div>
-          ))}
-          {!sortedHabits.length && (
-            <div className="rounded-xl border border-white/5 bg-slate-900/70 p-4 text-sm text-slate-300">
-              No habits yet. Add your first one to begin earning MITHURA.
-            </div>
-          )}
-        </div>
-        <div className="glass rounded-xl p-4">
-          <h3 className="text-lg font-semibold text-white">Add habit</h3>
-          <HabitForm
-            key={editing?.id ?? 'new-habit-form'}
-            initial={editing}
-            onSave={(data) => {
-              if (editing) {
-                onEditHabit(editing.id, data)
-              } else {
-                onAddHabit(data)
-              }
-              setEditing(null)
-            }}
-            onCancel={() => setEditing(null)}
-          />
-        </div>
+        {habits.length > 0 && <GlobalHeatmap habits={habits} />}
       </div>
     </div>
   )

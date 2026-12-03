@@ -15,14 +15,34 @@ export const BadgeNotifications = ({ badges, definitions }) => {
     })
   }, [badges])
   if (!notifications.length) return null
-  return <div role="status" aria-live="polite" className="glass fixed bottom-4 right-4 z-50 max-h-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl p-4 shadow-lg sm:max-w-sm">
-    {notifications.map(badge => {
-      const definition = definitions.find(item => item.id === badge.badgeId)
-      const label = badge.frequency === 'weekly' ? definition?.label.replace('day', 'week') : definition?.label
-      return <p key={badge.id} className="text-sm text-brand-100">
-        {definition?.icon} New badge: {label || badge.badgeId}{badge.habitName ? ` — ${badge.habitName}` : ''}
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="surface-raised fixed bottom-16 right-4 z-50 max-h-64 max-w-[calc(100vw-2rem)] overflow-y-auto p-4 sm:bottom-6 sm:max-w-sm"
+      style={{ borderColor: 'var(--accent)' }}
+    >
+      <p className="font-meta text-[10px] uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
+        Milestone unlocked
       </p>
-    })}
-    <button className="mt-2 rounded-md border px-3 py-1 text-sm" onClick={() => setNotifications([])}>Dismiss badges</button>
-  </div>
+      <div className="mt-1.5 space-y-1">
+        {notifications.map(badge => {
+          const definition = definitions.find(item => item.id === badge.badgeId)
+          const label = badge.frequency === 'weekly' ? definition?.label.replace('day', 'week') : definition?.label
+          return (
+            <p key={badge.id} className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+              New badge: {label || badge.badgeId}{badge.habitName ? ` — ${badge.habitName}` : ''}
+            </p>
+          )
+        })}
+      </div>
+      <button
+        type="button"
+        className="btn-outline mt-3 px-3 py-1 font-meta text-[11px] uppercase tracking-wider"
+        onClick={() => setNotifications([])}
+      >
+        Dismiss badges
+      </button>
+    </div>
+  )
 }

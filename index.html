@@ -4,22 +4,22 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icons/namami-icon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#00F5FF" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#181715" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Offline-first habit tracker with MITHURA points and streaks." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="NAMAMI" />
-    <meta name="apple-mobile-web-app-icon" href="/icons/namami-icon.svg" />
+    <link rel="apple-touch-icon" href="/icons/namami-icon.svg" />
     <title>NAMAMI – Habit Tracker</title>
   </head>
   <body>
     <div id="root"></div>
     <!-- Splash screen that shows until app hydrates -->
-    <div id="splash" style="position: fixed; inset: 0; background: linear-gradient(135deg, #05070A 0%, #0a0e14 100%); display: flex; align-items: center; justify-content: center; z-index: 9999; font-family: 'Rajdhani', 'Exo', system-ui, -apple-system, sans-serif; color: #E6F1FF; background-image: linear-gradient(to right, rgba(0, 245, 255, 0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(0, 245, 255, 0.03) 1px, transparent 1px); background-size: 40px 40px;">
+    <div id="splash" style="position: fixed; inset: 0; background: #181715; display: flex; align-items: center; justify-content: center; z-index: 9999; font-family: 'Inter', system-ui, -apple-system, sans-serif; color: #F4F0E8;">
       <div style="text-align: center;">
-        <img src="/icons/namami-splash-logo.jpeg" alt="NAMAMI logo" style="width: 96px; height: 96px; margin: 0 auto 1rem auto; border-radius: 18px; mix-blend-mode: screen; filter: drop-shadow(0 0 10px rgba(0, 245, 255, 0.4));" />
-        <div style="font-size: 0.875rem; opacity: 0.7; margin-top: 0.5rem; letter-spacing: 0.3px; color: #7F8A9A;">LOADING YOUR HABITS</div>
+        <img src="/icons/namami-splash-logo.jpeg" alt="NAMAMI logo" style="width: 88px; height: 88px; margin: 0 auto 1rem auto; border-radius: 6px; border: 1px solid #403D38;" />
+        <div style="font-size: 0.75rem; letter-spacing: 0.2em; color: #B7B1A8;">LOADING YOUR HABITS</div>
       </div>
     </div>
     <script type="module" src="/src/main.jsx"></script>

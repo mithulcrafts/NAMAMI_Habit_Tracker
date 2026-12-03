@@ -1,18 +1,48 @@
-const getThemeClasses = () => {
-  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-  return {
-    borderBadge: isDark ? 'border-emerald-500/40' : 'border-emerald-400/30',
-    borderBadgeHover: isDark ? 'hover:border-emerald-500/60' : 'hover:border-emerald-400/50',
-    textAchieved: isDark ? 'text-emerald-300' : 'text-emerald-600',
-    textSecondary: isDark ? 'text-slate-400' : 'text-slate-600',
-    bgHabitInfo: isDark ? 'bg-slate-900/30' : 'bg-slate-100/60',
-  }
+const MilestoneStamp = ({ badge }) => {
+  const isPoints = badge.type === 'points'
+  const text = isPoints ? String(badge.requirement) : String(badge.requirement)
+
+  return (
+    <svg width="46" height="46" viewBox="0 0 46 46" fill="none" aria-hidden="true" className="shrink-0">
+      {badge.id === 'streak-3' && (
+        <>
+          <circle cx="23" cy="23" r="19" stroke="var(--accent)" strokeWidth="2" />
+          <circle cx="23" cy="23" r="14" stroke="var(--accent)" strokeWidth="1" />
+        </>
+      )}
+      {badge.id === 'streak-7' && (
+        <>
+          <polygon
+            points="23,2 27,8 34,6 36,12 42,14 40,21 44,26 39,31 40,37 33,38 30,44 23,41 16,44 13,38 6,37 7,31 2,26 6,21 4,14 10,12 12,6 19,8"
+            stroke="var(--accent)"
+            strokeWidth="1.6"
+            fill="none"
+          />
+          <circle cx="23" cy="23" r="13" stroke="var(--accent)" strokeWidth="1" />
+        </>
+      )}
+      {(badge.id === 'streak-30' || isPoints) && (
+        <>
+          <polygon points="23,3 43,23 23,43 3,23" stroke="var(--text-primary)" strokeWidth="1.8" />
+          <polygon points="23,8 38,23 23,38 8,23" stroke="var(--text-secondary)" strokeWidth="1" />
+        </>
+      )}
+      <text
+        x="23"
+        y="27"
+        textAnchor="middle"
+        fill="var(--text-primary)"
+        fontSize={text.length >= 3 ? '11' : '14'}
+        fontWeight="700"
+        fontFamily="Barlow Condensed, sans-serif"
+      >
+        {text}
+      </text>
+    </svg>
+  )
 }
 
 export const EarnedBadges = ({ earnedBadges, badgeDefinitions, habits }) => {
-  const theme = getThemeClasses()
-
-  // Group badges by badge id to count occurrences
   const badgeCounts = {}
   const badgesByHabit = {}
 
@@ -30,50 +60,47 @@ export const EarnedBadges = ({ earnedBadges, badgeDefinitions, habits }) => {
 
   if (!earnedBadges || earnedBadges.length === 0) {
     return (
-      <div className="glass rounded-lg p-4 text-center">
-        <p className="text-sm text-slate-400">No badges earned yet. Start building habits to earn badges!</p>
+      <div className="border-t border-b border-[var(--border-color)] py-4 text-sm" style={{ color: 'var(--text-secondary)' }}>
+        No badges earned yet. Start building habits to earn badges!
       </div>
     )
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {badgeDefinitions
-          .filter((badge) => badgeCounts[badge.id])
-          .map((badge) => {
-            const count = badgeCounts[badge.id] || 0
-            const habitsForBadge = badgesByHabit[badge.id] || {}
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+      {badgeDefinitions
+        .filter((badge) => badgeCounts[badge.id])
+        .map((badge) => {
+          const count = badgeCounts[badge.id] || 0
+          const habitsForBadge = badgesByHabit[badge.id] || {}
 
-            return (
-              <div
-                key={badge.id}
-                className={`glass rounded-lg p-4 border-emerald-500/40 ${theme.borderBadge} ${theme.borderBadgeHover}`}
-              >
-                <div className="flex items-start gap-3">
-                  <div className="text-4xl">{badge.icon}</div>
-                  <div className="flex-1">
-                    <h3 className="font-bold uppercase tracking-wide text-white">{badge.label}</h3>
-                    <p className={`text-xs ${theme.textAchieved} mt-1 font-semibold`}>EARNED {count}x</p>
+          return (
+            <div key={badge.id} className="flex flex-col items-center border border-[var(--border-color)] p-4 text-center rounded-[4px]">
+              <MilestoneStamp badge={badge} />
+              <p className="mt-2.5 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                {badge.label}
+              </p>
+              <p className="mt-0.5 font-meta text-[10px] uppercase tracking-[0.12em]" style={{ color: 'var(--accent)' }}>
+                EARNED {count}x
+              </p>
 
-                    {badge.habitSpecific && Object.keys(habitsForBadge).length > 0 && (
-                      <div className="mt-2 space-y-1">
-                        {Object.entries(habitsForBadge).map(([habitId, habitCount]) => {
-                          const habit = habits?.find((h) => h.id === habitId)
-                          return (
-                            <div key={habitId} className={`text-xs ${theme.textSecondary} ${theme.bgHabitInfo} rounded px-2 py-1`}>
-                              <span className="font-bold">{habit?.name || earnedBadges.find(entry => entry.habitId === habitId && entry.habitName)?.habitName || 'Unknown habit'}:</span> {habitCount}x
-                            </div>
-                          )
-                        })}
+              {badge.habitSpecific && Object.keys(habitsForBadge).length > 0 && (
+                <div className="mt-2 w-full space-y-1 border-t border-[var(--border-subtle)] pt-2 text-left">
+                  {Object.entries(habitsForBadge).map(([habitId, habitCount]) => {
+                    const habit = habits?.find((h) => h.id === habitId)
+                    const name = habit?.name || earnedBadges.find(entry => entry.habitId === habitId && entry.habitName)?.habitName || 'Unknown habit'
+                    return (
+                      <div key={habitId} className="flex items-center justify-between font-meta text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+                        <span className="truncate">{name}</span>
+                        <span className="ml-2 shrink-0">{habitCount}x</span>
                       </div>
-                    )}
-                  </div>
+                    )
+                  })}
                 </div>
-              </div>
-            )
-          })}
-      </div>
+              )}
+            </div>
+          )
+        })}
     </div>
   )
 }

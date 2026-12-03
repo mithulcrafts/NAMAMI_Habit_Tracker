@@ -1,78 +1,11 @@
-.badge-glow {
-  box-shadow: 0 0 15px rgba(0, 245, 255, 0.4), 0 0 30px rgba(0, 245, 255, 0.2);
-  border: 1px solid rgba(0, 245, 255, 0.3);
-}
-
-.light .badge-glow {
-  box-shadow: 0 0 15px rgba(59, 130, 246, 0.3), 0 0 30px rgba(59, 130, 246, 0.15);
-  border: 1px solid rgba(59, 130, 246, 0.25);
-}
-
 .fade-in {
-  animation: fade-in 0.35s ease;
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.3s ease-out;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.react-calendar-heatmap rect {
-  rx: 8;
-  stroke: rgba(0, 245, 255, 0.12);
-  stroke-width: 1;
-}
-
-.light .react-calendar-heatmap rect {
-  stroke: rgba(51, 65, 85, 0.1);
-}
-
-.react-calendar-heatmap .color-empty {
-  fill: rgba(0, 245, 255, 0.08);
-}
-
-.light .react-calendar-heatmap .color-empty {
-  fill: #e2e8f0;
-}
-
-.react-calendar-heatmap .color-github-1 {
-  fill: rgba(0, 245, 255, 0.25);
-}
-
-.light .react-calendar-heatmap .color-github-1 {
-  fill: #bfdbfe;
-}
-
-.react-calendar-heatmap .color-github-2 {
-  fill: rgba(0, 245, 255, 0.5);
-}
-
-.light .react-calendar-heatmap .color-github-2 {
-  fill: #93c5fd;
-}
-
-.react-calendar-heatmap .color-github-4 {
-  fill: #00F5FF;
-}
-
-.light .react-calendar-heatmap .color-github-4 {
-  fill: #3b82f6;
+  animation: fade-in 0.2s ease;
 }
 
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -80,101 +13,10 @@
   }
 }
 
-/* Cyberpunk-specific animations */
-@keyframes pulse-glow {
-  0%, 100% {
-    box-shadow: 0 0 15px rgba(0, 245, 255, 0.15);
-  }
-  50% {
-    box-shadow: 0 0 25px rgba(0, 245, 255, 0.3);
-  }
-}
-
-@keyframes pulse-glow-light {
-  0%, 100% {
-    box-shadow: 0 0 15px rgba(59, 130, 246, 0.1);
-  }
-  50% {
-    box-shadow: 0 0 25px rgba(59, 130, 246, 0.2);
-  }
-}
-
-@keyframes scan-line {
-  0% {
-    transform: translateY(-100%);
-  }
-  100% {
-    transform: translateY(100%);
-  }
-}
-
-.pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-
-.light .pulse-glow {
-  animation: pulse-glow-light 2s ease-in-out infinite;
-}
-
-/* Subtle grid overlay */
-.grid-overlay {
-  background-image: 
-    linear-gradient(90deg, rgba(0, 245, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(rgba(0, 245, 255, 0.04) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
-
-.light .grid-overlay {
-  background-image: 
-    linear-gradient(90deg, rgba(51, 65, 85, 0.04) 1px, transparent 1px),
-    linear-gradient(rgba(51, 65, 85, 0.04) 1px, transparent 1px);
-}
-
-/* Neon text effects */
-.text-neon-cyan {
-  color: #00F5FF;
-  text-shadow: 0 0 10px rgba(0, 245, 255, 0.4);
-}
-
-.light .text-neon-cyan {
-  color: #3b82f6;
-  text-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
-}
-
-.text-neon-purple {
-  color: #B026FF;
-  text-shadow: 0 0 10px rgba(176, 38, 255, 0.4);
-}
-
-.light .text-neon-purple {
-  color: #8b5cf6;
-  text-shadow: 0 0 10px rgba(139, 92, 246, 0.2);
-}
-
-.text-neon-mint {
-  color: #00FFA3;
-  text-shadow: 0 0 10px rgba(0, 255, 163, 0.3);
-}
-
-.light .text-neon-mint {
-  color: #10b981;
-  text-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
-}
-
-/* Button enhancements */
 button {
-  font-family: 'Rajdhani', 'Exo', system-ui, sans-serif;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  font-weight: 600;
-  transition: all 180ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
 }
 
-button:hover {
-  letter-spacing: 0.5px;
-}
-
-/* Smooth scroll behavior */
 html {
   scroll-behavior: smooth;
 }
