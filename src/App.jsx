@@ -47,8 +47,12 @@ const Shell = () => {
     retryStorage,
     downloadRecovery,
     storagePersistence,
+    nativeCapabilities,
     exportBackup,
     importBackup,
+    verifyHabitNow,
+    requestNativePermission,
+    scheduleHabitReminder,
     habits,
     points,
     lifetimePoints,
@@ -193,6 +197,8 @@ const Shell = () => {
         streakFreezes={streakFreezes}
         onUseStreakFreeze={useStreakFreeze}
         onRemoveStreakFreeze={removeStreakFreeze}
+        onVerifyHabit={verifyHabitNow}
+        onScheduleReminder={scheduleHabitReminder}
       />
     ) : currentPage === 'rewards' ? (
       <RewardsPage
@@ -218,6 +224,8 @@ const Shell = () => {
         onUpdate={updateSettings}
         onAdjustMithura={adjustMithura}
         storagePersistence={storagePersistence}
+        nativeCapabilities={nativeCapabilities}
+        onRequestNativePermission={requestNativePermission}
         onExportBackup={exportBackup}
         onImportBackup={importBackup}
       />

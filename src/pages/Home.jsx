@@ -32,6 +32,8 @@ export const Home = ({
   streakFreezes,
   onUseStreakFreeze,
   onRemoveStreakFreeze,
+  onVerifyHabit,
+  onScheduleReminder,
 }) => {
   const [showHistory, setShowHistory] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -147,6 +149,8 @@ export const Home = ({
           streakFreezes={streakFreezes}
           onUseStreakFreeze={onUseStreakFreeze}
           onUpdateHabitGamification={onUpdateHabitGamification}
+          onVerifyHabit={onVerifyHabit}
+          onScheduleReminder={onScheduleReminder}
           onClose={() => setOpenDetailHabitId(null)}
         />
       )}
