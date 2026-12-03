@@ -1,22 +1,32 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { isValidRewardCost } from '../utils/scoringValidation'
 
-const getThemeClasses = () => {
-  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-  return {
-    borderPrimary: isDark ? 'border-cyan-400/20' : 'border-blue-400/20',
-    borderPrimaryHover: isDark ? 'border-cyan-400/40' : 'border-blue-400/30',
-    textSecondary: isDark ? 'text-slate-300' : 'text-slate-600',
-    textSecondaryLight: isDark ? 'text-slate-200' : 'text-slate-700',
-    inputBg: isDark ? 'bg-slate-800/60' : 'bg-white/40',
-    inputText: isDark ? 'text-cyan-200' : 'text-blue-700',
-    buttonBuy: isDark ? 'bg-sky-500 hover:bg-sky-400' : 'bg-blue-500 hover:bg-blue-400',
-    buttonDisabled: isDark ? 'bg-slate-800/50 text-slate-500' : 'bg-slate-200/50 text-slate-500',
-    textEmergency: isDark ? 'text-emerald-300' : 'text-emerald-600',
-    confirmBg: isDark ? 'bg-emerald-500/10' : 'bg-emerald-50',
-    confirmBorder: isDark ? 'border-emerald-500/30' : 'border-emerald-300/50',
-  }
-}
+const RewardGlyph = ({ index }) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" className="shrink-0" style={{ color: 'var(--text-secondary)' }}>
+    {index % 2 === 0 ? (
+      <>
+        <path d="M5 8h11v6a5 5 0 0 1-11 0V8z" />
+        <path d="M16 9h2.5a2 2 0 0 1 0 4H16" />
+        <line x1="4" y1="20" x2="17" y2="20" />
+      </>
+    ) : (
+      <>
+        <path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V9z" />
+        <line x1="9" y1="7" x2="9" y2="17" strokeDasharray="2 2" />
+      </>
+    )}
+  </svg>
+)
+
+const SnowflakeIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" className="shrink-0">
+    <line x1="12" y1="2" x2="12" y2="22" />
+    <line x1="3.3" y1="7" x2="20.7" y2="17" />
+    <line x1="20.7" y1="7" x2="3.3" y2="17" />
+    <polyline points="9,4 12,7 15,4" />
+    <polyline points="9,20 12,17 15,20" />
+  </svg>
+)
 
 export const Rewards = ({
   rewards,
@@ -29,11 +39,12 @@ export const Rewards = ({
   streakFreezes = 0,
   streakFreezeCost = 60,
   onBuyStreakFreeze,
+  renderMilestones,
 }) => {
   const [form, setForm] = useState({ name: '', requiredPoints: 50 })
   const [editing, setEditing] = useState(null)
   const [confirmingId, setConfirmingId] = useState(null)
-  const theme = getThemeClasses()
+  const nameInputRef = useRef(null)
 
   const claimCounts = {}
   ;(claimedRewards || []).forEach((entry) => {
@@ -68,108 +79,146 @@ export const Rewards = ({
   }
 
   return (
-    <div className="space-y-3">
-      <h3 className="text-sm font-bold uppercase tracking-wider text-white">REWARDS</h3>
-      <div className="glass rounded-lg p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-base font-bold uppercase tracking-wide text-white">STREAK FREEZE</p>
-            <p className="text-sm text-slate-400">Spend {streakFreezeCost} MITHURA to protect a missed day</p>
-          </div>
-          <div className="text-xs text-slate-400 font-medium">OWNED: {streakFreezes}</div>
-        </div>
-        <div className="mt-3">
+    <div className="space-y-6">
+      {/* Your rewards list */}
+      <section className="space-y-2">
+        <div className="flex items-baseline justify-between border-b border-[var(--border-color)] pb-2">
+          <h3 className="font-editorial text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
+            Your rewards
+          </h3>
           <button
-            disabled={!onBuyStreakFreeze || points < streakFreezeCost}
-            onClick={() => onBuyStreakFreeze?.()}
-            className={`w-full rounded-md px-3 py-1 text-xs font-bold uppercase tracking-wide text-white ${
-              points >= streakFreezeCost && onBuyStreakFreeze
-                ? theme.buttonBuy
-                : theme.buttonDisabled
-            }`}
+            type="button"
+            onClick={() => nameInputRef.current?.focus()}
+            className="font-meta text-xs uppercase tracking-wider hover:underline"
+            style={{ color: 'var(--text-secondary)' }}
           >
-            {points >= streakFreezeCost ? 'Buy streak freeze' : `Need ${Math.max(streakFreezeCost - points, 0)} more`}
+            + Add
           </button>
         </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {rewards.map((reward) => {
-          const available = points >= reward.requiredPoints
-          const claimCount = claimCounts[reward.id] || 0
-          return (
-            <div key={reward.id} className="glass rounded-lg p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-base font-bold uppercase tracking-wide text-white">{reward.name}</p>
-                  <p className="text-sm text-slate-400">{reward.requiredPoints} MITHURA</p>
-                  {claimCount > 0 && (
-                    <p className={`text-xs ${theme.textEmergency} font-medium`}>CLAIMED {claimCount}X</p>
-                  )}
+
+        <div className="divide-y divide-[var(--border-color)] border-b border-[var(--border-color)]">
+          {rewards.map((reward, idx) => {
+            const available = points >= reward.requiredPoints
+            const claimCount = claimCounts[reward.id] || 0
+            return (
+              <div key={reward.id} className="py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <RewardGlyph index={idx} />
+                    <div className="min-w-0">
+                      <p className="truncate text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        {reward.name}
+                      </p>
+                      <p className="font-meta text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                        {reward.requiredPoints} MITHURA{claimCount > 0 ? ` · CLAIMED ${claimCount}X` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(reward)}
+                      className="font-meta text-[11px] uppercase tracking-wider hover:underline"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDelete(reward.id)}
+                      className="font-meta text-[11px] uppercase tracking-wider hover:underline"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      Remove
+                    </button>
+
+                    {confirmingId !== reward.id && (
+                      <button
+                        type="button"
+                        disabled={!available}
+                        onClick={() => setConfirmingId(reward.id)}
+                        className="btn-accent px-3.5 py-1.5 font-meta text-xs uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {available ? 'Redeem' : `Need ${Math.max(reward.requiredPoints - points, 0)}`}
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className="flex gap-1">
-                  <button
-                    onClick={() => handleEdit(reward)}
-                    className="rounded-md border border-white/10 bg-slate-900/40 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-slate-200 transition hover:border-brand-400/60 hover:text-brand-100 hover:bg-slate-900/60"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => onDelete(reward.id)}
-                    className="rounded-md border border-white/10 bg-slate-900/40 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-slate-200 transition hover:border-brand-400/60 hover:text-brand-100 hover:bg-slate-900/60"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-              <div className="mt-2">
-                {confirmingId === reward.id ? (
-                  <div className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-md ${theme.confirmBg} border ${theme.confirmBorder} p-2`}>
-                    <p className={`text-xs ${theme.textEmergency} font-semibold`}>
-                      CONFIRM SPEND {reward.requiredPoints} MITHURA FOR "{reward.name}"?
+
+                {confirmingId === reward.id && (
+                  <div className="surface-raised mt-3 flex flex-wrap items-center justify-between gap-2 p-3">
+                    <p className="font-meta text-xs" style={{ color: 'var(--text-primary)' }}>
+                      Confirm spend {reward.requiredPoints} MITHURA for &ldquo;{reward.name}&rdquo;?
                     </p>
                     <div className="flex gap-2">
                       <button
+                        type="button"
                         onClick={() => {
                           onClaim(reward.id)
                           setConfirmingId(null)
                         }}
-                        className="rounded-md bg-emerald-500 px-3 py-1 text-xs font-bold uppercase text-white hover:bg-emerald-400"
+                        className="btn-accent px-3 py-1 font-meta text-xs uppercase tracking-wider"
                       >
                         Confirm
                       </button>
                       <button
+                        type="button"
                         onClick={() => setConfirmingId(null)}
-                        className={`rounded-md border ${theme.borderPrimary} px-3 py-1 text-xs font-medium uppercase ${theme.textSecondaryLight} ${theme.borderPrimaryHover}`}
+                        className="btn-outline px-3 py-1 font-meta text-xs uppercase tracking-wider"
                       >
                         Cancel
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <button
-                    disabled={!available}
-                    onClick={() => setConfirmingId(reward.id)}
-                    className={`w-full rounded-md px-3 py-1 text-xs font-bold uppercase tracking-wide text-white ${
-                      available
-                        ? 'bg-emerald-500 hover:bg-emerald-400'
-                        : theme.buttonDisabled
-                    }`}
-                  >
-                    {available ? 'Claim now' : `Need ${Math.max(reward.requiredPoints - points, 0)} more`}
-                  </button>
                 )}
               </div>
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
 
+          {!rewards.length && (
+            <p className="py-4 text-sm" style={{ color: 'var(--text-secondary)' }}>
+              No rewards added yet.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* Milestones slot (placed here to match Fieldnotes order) */}
+      {renderMilestones}
+
+      {/* Neutral Raised Streak Freeze Strip */}
+      <section className="surface-raised flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <div className="flex items-center gap-3">
+          <SnowflakeIcon />
+          <div>
+            <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>STREAK FREEZE</p>
+            <p className="font-meta text-xs" style={{ color: 'var(--text-secondary)' }}>
+              {streakFreezes} available · {streakFreezeCost} MITHURA
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={!onBuyStreakFreeze || points < streakFreezeCost}
+          onClick={() => onBuyStreakFreeze?.()}
+          className="font-meta text-xs font-semibold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40"
+          style={{ color: 'var(--text-primary)' }}
+        >
+          {points >= streakFreezeCost ? 'BUY →' : `NEED ${Math.max(streakFreezeCost - points, 0)} MORE`}
+        </button>
+      </section>
+
+      {/* Add / Edit Reward Form */}
       {editing ? (
-        <div className="glass rounded-lg p-3">
-          <p className="text-sm font-bold uppercase tracking-wider text-white">EDIT REWARD</p>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <div className="glass space-y-3 p-4">
+          <p className="font-meta text-xs font-semibold uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
+            EDIT REWARD
+          </p>
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <input
-              className={`rounded-md border ${theme.borderPrimary} ${theme.inputBg} backdrop-blur px-3 py-2 text-sm ${theme.inputText} placeholder-slate-500`}
+              type="text"
+              className="px-3 py-2 text-sm"
               placeholder="Reward name"
               value={form.name}
               onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
@@ -177,32 +226,41 @@ export const Rewards = ({
             <input
               type="number"
               min="1"
-              className={`rounded-md border ${theme.borderPrimary} ${theme.inputBg} backdrop-blur px-3 py-2 text-sm ${theme.inputText} placeholder-slate-500`}
+              className="px-3 py-2 text-sm"
               value={form.requiredPoints}
               onChange={(e) => setForm((p) => ({ ...p, requiredPoints: e.target.value }))}
             />
           </div>
-          <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
-              onClick={() => setEditing(null)}
-              className={`rounded-md border ${theme.borderPrimary} px-4 py-2 text-sm font-medium uppercase ${theme.textSecondaryLight} ${theme.borderPrimaryHover}`}
+              type="button"
+              onClick={() => {
+                setEditing(null)
+                setForm({ name: '', requiredPoints: 50 })
+              }}
+              className="btn-outline px-4 py-2 font-meta text-xs uppercase tracking-wider"
             >
               Cancel
             </button>
             <button
+              type="button"
               onClick={handleSaveEdit}
-              className="rounded-md bg-brand-500 px-4 py-2 text-sm font-bold uppercase tracking-wide text-white hover:bg-brand-400"
+              className="btn-accent px-4 py-2 font-meta text-xs uppercase tracking-wider"
             >
               Save edit
             </button>
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="glass rounded-lg p-3">
-          <p className="text-sm font-bold uppercase tracking-wider text-white">ADD NEW REWARD</p>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <form onSubmit={handleSubmit} className="glass space-y-3 p-4">
+          <p className="font-meta text-xs font-semibold uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
+            ADD NEW REWARD
+          </p>
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <input
-              className={`rounded-md border ${theme.borderPrimary} ${theme.inputBg} backdrop-blur px-3 py-2 text-sm ${theme.inputText} placeholder-slate-500`}
+              ref={nameInputRef}
+              type="text"
+              className="px-3 py-2 text-sm"
               placeholder="Reward name"
               value={form.name}
               onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
@@ -211,15 +269,12 @@ export const Rewards = ({
             <input
               type="number"
               min="1"
-              className={`rounded-md border ${theme.borderPrimary} ${theme.inputBg} backdrop-blur px-3 py-2 text-sm ${theme.inputText} placeholder-slate-500`}
+              className="px-3 py-2 text-sm"
               value={form.requiredPoints}
               onChange={(e) => setForm((p) => ({ ...p, requiredPoints: e.target.value }))}
             />
           </div>
-          <button
-            type="submit"
-            className="mt-2 rounded-md bg-brand-500 px-4 py-2 text-sm font-bold uppercase tracking-wide text-white hover:bg-brand-400"
-          >
+          <button type="submit" className="btn-accent px-4 py-2 font-meta text-xs uppercase tracking-wider">
             Add reward
           </button>
         </form>

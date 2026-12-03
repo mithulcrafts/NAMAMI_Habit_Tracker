@@ -1,43 +1,58 @@
 import { todayKey } from '../utils/date'
 import { isHabitCompletedOnDate } from '../utils/habitProgress'
 
-const Stat = ({ label, value, hint, onClick }) => {
-  const Container = onClick ? 'button' : 'div'
-  return (
-    <Container className="glass rounded-xl p-4 text-left" onClick={onClick}
-      {...(onClick ? { type: 'button', 'aria-label': 'View MITHURA history' } : {})}>
-      <p className="text-xs uppercase tracking-widest text-brand-100">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-white">{value}</p>
-      {hint && <p className="text-sm text-slate-300">{hint}</p>}
-      {onClick && <p className="mt-1 text-xs text-brand-100">View history</p>}
-    </Container>
-  )
-}
-
-export const DashboardStats = ({ habits, points, lifetimePoints, pointsSpent, bonusDays, globalStreak, onOpenHistory }) => {
-  const today = todayKey()
-  const completedToday = habits.filter((h) => isHabitCompletedOnDate(h, today))
-  const bestStreak = Math.max(0, ...habits.map((h) => h.streak || 0))
-
+export const DashboardStats = ({
+  habits,
+  points,
+  lifetimePoints,
+  pointsSpent,
+  bonusDays,
+  globalStreak,
+  selectedDateKey,
+  onOpenHistory,
+}) => {
+  const dateKey = selectedDateKey || todayKey()
+  const completedCount = habits.filter((h) => isHabitCompletedOnDate(h, dateKey)).length
+  const totalCount = habits.length
+  const pct = totalCount > 0 ? Math.min(100, Math.round((completedCount / totalCount) * 100)) : 0
   const totalEarned = lifetimePoints ?? points
   const totalSpent = pointsSpent ?? 0
 
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <Stat label="Habits today" value={`${completedToday.length}/${habits.length}`} hint="Completed / total" />
-      <Stat 
-        label="Streaks" 
-        value={`${globalStreak || 0} days`} 
-        hint={`All habits · Best single: ${bestStreak} days`} 
-      />
-      <Stat
-        label="MITHURA balance"
-        value={points}
-        onClick={onOpenHistory}
-        hint={bonusDays.length
-          ? `Earned ${totalEarned} · Spent ${totalSpent} · All-tasks bonuses: ${bonusDays.length} days`
-          : `Earned ${totalEarned} · Spent ${totalSpent}`}
-      />
-    </div>
+    <section aria-label="Daily progress and MITHURA summary" className="space-y-2">
+      {/* Slender horizontal progress bar */}
+      <div className="h-1.5 w-full overflow-hidden rounded-[2px]" style={{ backgroundColor: 'var(--border-color)' }}>
+        <div
+          className="h-full transition-all duration-300"
+          style={{ width: `${pct}%`, backgroundColor: 'var(--accent)' }}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-baseline justify-between gap-2 font-meta text-[11px] uppercase tracking-[0.12em]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1" style={{ color: 'var(--text-secondary)' }}>
+          <span style={{ color: 'var(--text-primary)' }}>
+            {completedCount} OF {totalCount} COMPLETE
+          </span>
+          {globalStreak > 0 && <span>· {globalStreak}D ALL-TASKS STREAK</span>}
+          {bonusDays.length > 0 && <span>· {bonusDays.length} BONUS DAYS</span>}
+        </div>
+
+        {onOpenHistory ? (
+          <button
+            type="button"
+            onClick={onOpenHistory}
+            aria-label="View MITHURA history"
+            className="text-right transition-colors hover:opacity-80"
+          >
+            <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>{points} MITHURA</span>
+            <span className="ml-2 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+              (Earned {totalEarned} · Spent {totalSpent})
+            </span>
+          </button>
+        ) : (
+          <span style={{ color: 'var(--text-primary)' }}>{points} MITHURA</span>
+        )}
+      </div>
+    </section>
   )
 }

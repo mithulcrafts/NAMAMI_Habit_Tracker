@@ -6,119 +6,185 @@ import { HabitGamificationPanel } from '../components/HabitGamificationPanel'
 import { formatDate, todayKey } from '../utils/date'
 import { getRecordedDates, isHabitCompletedOnDate } from '../utils/habitProgress'
 
+const SnowflakeIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" className="shrink-0">
+    <line x1="12" y1="2" x2="12" y2="22" />
+    <line x1="3.3" y1="7" x2="20.7" y2="17" />
+    <line x1="20.7" y1="7" x2="3.3" y2="17" />
+    <polyline points="9,4 12,7 15,4" />
+    <polyline points="9,20 12,17 15,20" />
+  </svg>
+)
+
 export const HabitDetail = ({
   habit,
+  habitIndex = 0,
   points,
   earnedBadges,
   mithuraHistory = [],
+  streakFreezes = 0,
+  onUseStreakFreeze,
   onClose,
   onUpdateHabitGamification,
 }) => {
   if (!habit) return null
-  
+
   const completionRate = habit.completionRate ?? 0
   const lastCheck = getRecordedDates(habit)
     .filter(d => isHabitCompletedOnDate(habit, d))
     .sort()
     .pop()
 
+  const ordinal = String(habitIndex + 1).padStart(2, '0')
+  const today = todayKey()
+  const isCompletedToday = isHabitCompletedOnDate(habit, today)
+  const isFrozenToday = habit.freezeDates?.[today] === true
+  const canFreezeToday = Boolean(onUseStreakFreeze) && !isCompletedToday && !isFrozenToday && streakFreezes > 0
+
+  const subtitleParts = [habit.name]
+  if (habit.goalType === 'count') subtitleParts.push(`${habit.goalTarget} items`)
+  else if (habit.goalType === 'duration') subtitleParts.push(`${habit.goalTarget} min`)
+  else subtitleParts.push(habit.frequency)
+  if (habit.startDate) subtitleParts.push(`since ${habit.startDate}`)
+
   return (
-    <div className="rounded-2xl glass p-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-widest text-brand-100">HABIT DETAIL</p>
-          <h2 className="text-2xl font-bold uppercase tracking-wider text-white">{habit.name}</h2>
-          <p className="text-sm text-slate-400">{habit.description}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="inline-block h-3 w-3 rounded-full" style={{ backgroundColor: habit.habitColor }} />
-            <span className="text-xs text-slate-400">
-              {habit.isDailyHabit ? 'Daily habit' : `Target-based (${habit.targetDays} days)`}
-            </span>
-            <span className="text-xs text-slate-500">·</span>
-            <span className="text-xs text-slate-400">
-              {habit.goalType === 'binary' && 'Binary (done/missed)'}
-              {habit.goalType === 'count' && `Count-based (target: ${habit.goalTarget})`}
-              {habit.goalType === 'duration' && `Duration-based (target: ${habit.goalTarget} min)`}
-            </span>
-          </div>
-        </div>
+    <section aria-label="Habit detail" className="glass space-y-5 p-5 fade-in">
+      {/* Top Bar */}
+      <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
         <button
+          type="button"
           onClick={onClose}
-          className="rounded-md border border-white/10 px-3 py-1 text-sm font-medium uppercase text-slate-300 hover:border-white/30"
+          className="font-meta text-xs uppercase tracking-wider hover:underline"
+          style={{ color: 'var(--text-primary)' }}
+        >
+          ← Back
+        </button>
+        <span className="font-meta text-[11px] uppercase tracking-[0.16em]" style={{ color: 'var(--text-secondary)' }}>
+          HABIT / {ordinal}
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          className="font-meta text-xs uppercase tracking-wider hover:underline"
+          style={{ color: 'var(--text-secondary)' }}
         >
           Close
         </button>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="glass rounded-xl p-3">
-          <p className="text-xs uppercase tracking-widest text-brand-100">STREAK</p>
-          <p className="text-2xl font-bold text-white">{habit.streak} {habit.frequency === 'weekly' ? 'weeks' : 'days'}</p>
-        </div>
-        <div className="glass rounded-xl p-3">
-          <p className="text-xs uppercase tracking-widest text-brand-100">TOTAL COMPLETED</p>
-          <p className="text-2xl font-bold text-white">{habit.totalCompleted}</p>
-        </div>
-        <div className="glass rounded-xl p-3">
-          <p className="text-xs uppercase tracking-widest text-brand-100">PROGRESS</p>
-          <p className="text-2xl font-bold text-white">{completionRate}%</p>
-        </div>
+      {/* Editorial Heading */}
+      <div>
+        <h2 className="font-editorial text-5xl font-extrabold leading-[0.88] tracking-tight sm:text-6xl" style={{ color: 'var(--text-primary)' }}>
+          Habit
+          <span className="block">{habit.name}</span>
+        </h2>
+        <p className="mt-2 font-meta text-xs" style={{ color: 'var(--text-secondary)' }}>
+          {subtitleParts.join(' · ')}
+          {habit.description ? ` — ${habit.description}` : ''}
+        </p>
       </div>
 
-      <div className="mt-3 glass rounded-xl p-4">
-        <p className="text-xs uppercase tracking-widest text-brand-100">MITHURA earned from this habit</p>
-        <p className="text-2xl font-bold text-white">{habit.mithuraEarned ?? 0}</p>
-        <p className="text-xs text-slate-400">Completions and habit streak bonuses. Shared all-tasks bonuses appear in the main MITHURA history.</p>
-      </div>
-      <div className="mt-3"><MithuraHistory entries={mithuraHistory} /></div>
+      {/* Asymmetric Metric Block + Progress Bar */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="flex items-end gap-3">
+            <span className="font-editorial text-6xl font-extrabold leading-[0.85]" style={{ color: 'var(--text-primary)' }}>
+              {String(habit.streak).padStart(2, '0')}
+            </span>
+            <span className="font-meta pb-1 text-xs font-semibold uppercase leading-tight tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+              {habit.frequency === 'weekly' ? 'WEEK' : 'DAY'}
+              <br />
+              STREAK
+            </span>
+          </div>
 
-      <div className="mt-3 glass rounded-xl p-4">
-        <div className="flex items-center justify-between text-sm text-slate-400">
-          <span>
-            {habit.isDailyHabit ? 'ONGOING DAILY HABIT' : `TARGET: ${habit.targetDays} DAYS`} · FREQUENCY:{' '}
-            {habit.frequency.toUpperCase()}
-          </span>
-          <span>LAST DONE: {lastCheck ? formatDate(lastCheck) : '—'}</span>
+          <div className="flex items-end gap-6">
+            <div>
+              <p className="font-editorial text-3xl font-bold leading-none" style={{ color: 'var(--text-primary)' }}>
+                {habit.isDailyHabit ? habit.totalCompleted : `${habit.totalCompleted} / ${habit.targetDays}`}
+              </p>
+              <p className="mt-1 font-meta text-[10px] uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
+                {habit.isDailyHabit ? 'TOTAL COMPLETED' : 'CHALLENGE DAYS'}
+              </p>
+            </div>
+            <span className="font-meta text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              {completionRate}%
+            </span>
+          </div>
         </div>
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+
+        <div className="h-1.5 w-full overflow-hidden rounded-[2px]" style={{ backgroundColor: 'var(--border-color)' }}>
           <div
-            className="h-full rounded-full bg-gradient-to-r from-brand-400 to-accent"
-            title={habit.isDailyHabit ? "Completion across the last 30 scheduled periods; unfinished current periods are excluded." : "Completion toward your target."}
-            style={{ width: `${completionRate}%` }}
+            className="h-full transition-all duration-300"
+            title={habit.isDailyHabit ? 'Completion across the last 30 scheduled periods; unfinished current periods are excluded.' : 'Completion toward your target.'}
+            style={{ width: `${completionRate}%`, backgroundColor: 'var(--accent)' }}
           />
         </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 font-meta text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+          <span>LAST DONE: {lastCheck ? formatDate(lastCheck) : '—'}</span>
+          <span>MITHURA EARNED: {habit.mithuraEarned ?? 0}</span>
+        </div>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Heatmap 
-          history={habit.history} 
-          habitColor={habit.habitColor} 
-          habitName={habit.name}
-          goalType={habit.goalType}
-          goalTarget={habit.goalTarget}
-              goalHistory={habit.goalHistory}
-              goalChanges={habit.goalChanges}
-          dailyValueHistory={habit.dailyValueHistory}
-          freezeDates={habit.freezeDates}
-        />
-        <ProgressCharts history={habit.history} />
+      {/* Consistency Heatmap */}
+      <Heatmap
+        history={habit.history}
+        habitColor={habit.habitColor}
+        habitName={habit.name}
+        goalType={habit.goalType}
+        goalTarget={habit.goalTarget}
+        goalHistory={habit.goalHistory}
+        goalChanges={habit.goalChanges}
+        dailyValueHistory={habit.dailyValueHistory}
+        freezeDates={habit.freezeDates}
+      />
+
+      {/* Weekly & Monthly Charts */}
+      <ProgressCharts history={habit.history} />
+
+      {/* Habit Gamification Settings Rows */}
+      <HabitGamificationPanel habit={habit} onUpdate={onUpdateHabitGamification} />
+
+      {/* Habit MITHURA Breakdown */}
+      <div>
+        <div className="mb-2 flex items-baseline justify-between">
+          <p className="font-meta text-[11px] uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
+            MITHURA earned from this habit
+          </p>
+          <span className="font-editorial text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
+            {habit.mithuraEarned ?? 0}
+          </span>
+        </div>
+        <MithuraHistory entries={mithuraHistory} />
       </div>
 
-      <div className="mt-4">
-        <HabitGamificationPanel
-          habit={habit}
-          onUpdate={onUpdateHabitGamification}
-        />
-      </div>
+      {/* Streak Badges */}
+      <Badges frequency={habit.frequency} maxStreak={habit.streak} points={points} earnedBadges={earnedBadges} habitId={habit.id} />
 
-      <div className="mt-4">
-        <Badges frequency={habit.frequency} maxStreak={habit.streak} points={points} earnedBadges={earnedBadges} habitId={habit.id} />
+      {/* Neutral Raised Streak Freeze Strip */}
+      <div className="surface-raised flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <SnowflakeIcon />
+          <div>
+            <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Use streak freeze</p>
+            <p className="font-meta text-xs" style={{ color: 'var(--text-secondary)' }}>
+              {isFrozenToday ? 'Freeze active for today' : `${streakFreezes} available`}
+            </p>
+          </div>
+        </div>
+        {onUseStreakFreeze && (
+          <button
+            type="button"
+            disabled={!canFreezeToday}
+            onClick={() => onUseStreakFreeze(habit.id, today)}
+            className="font-meta text-xs font-semibold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            {isFrozenToday ? 'ACTIVE' : 'USE →'}
+          </button>
+        )}
       </div>
-
-      <div id="widget" className="mt-4 glass rounded-xl p-3">
-        <p className="text-sm font-bold uppercase tracking-wider text-white">TODAY</p>
-        <p className="text-sm text-slate-400">{todayKey()}</p>
-      </div>
-    </div>
+    </section>
   )
 }

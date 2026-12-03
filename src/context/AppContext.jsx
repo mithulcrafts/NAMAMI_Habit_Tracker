@@ -623,9 +623,12 @@ export const AppProvider = ({ children }) => {
 
   // Apply theme to document
   useEffect(() => {
-    const theme = state.settings?.theme === 'light' ? 'light' : 'dark'
-    document.documentElement.classList.remove('light', 'dark')
-    document.documentElement.classList.add(theme)
+    const rawTheme = state.settings?.theme
+    const theme = ['dark', 'light', 'cyber-dark', 'cyber-light'].includes(rawTheme) ? rawTheme : 'dark'
+    document.documentElement.classList.remove('light', 'dark', 'cyber-dark', 'cyber-light')
+    if (theme === 'cyber-dark') document.documentElement.classList.add('dark', 'cyber-dark')
+    else if (theme === 'cyber-light') document.documentElement.classList.add('light', 'cyber-light')
+    else document.documentElement.classList.add(theme)
   }, [state.settings?.theme])
 
   const { habits, points: lifetimePoints, bonusDays, globalStreak } = useMemo(

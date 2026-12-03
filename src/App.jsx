@@ -28,6 +28,18 @@ const shellReducer = (state, action) => {
   }
 }
 
+const GridNMark = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" className="shrink-0">
+    {[
+      [0, 0], [0, 4], [0, 8], [0, 12], [0, 16],
+      [4, 4], [8, 8], [12, 12],
+      [16, 0], [16, 4], [16, 8], [16, 12], [16, 16],
+    ].map(([x, y]) => (
+      <rect key={`${x}-${y}`} x={x} y={y} width="3" height="3" fill="currentColor" />
+    ))}
+  </svg>
+)
+
 const Shell = () => {
   const {
     loading,
@@ -84,7 +96,6 @@ const Shell = () => {
     if (mode === 'add') target.focus()
   }, [loading, hydrated])
 
-  // Remove splash screen when data is loaded
   useEffect(() => {
     if ((!loading || storageError) && !hydrated) {
       dispatch({ type: 'setHydrated' })
@@ -120,15 +131,36 @@ const Shell = () => {
     }
   }
 
+  const jumpToAddHabit = () => {
+    if (currentPage !== 'home') {
+      dispatch({ type: 'setPage', payload: 'home' })
+      setTimeout(() => {
+        const el = document.getElementById('habit-name')
+        el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+        el?.focus()
+      }, 60)
+      return
+    }
+    const el = document.getElementById('habit-name')
+    el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    el?.focus()
+  }
+
   if (storageError?.kind === 'load') {
     return (
       <div className="min-h-screen p-6" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
-        <div role="alert" className="mx-auto max-w-xl space-y-3">
-          <h1 className="text-xl font-semibold">Your habits could not be loaded</h1>
-          <p>Saving is paused to protect your existing data. Do not clear the app's site data.</p>
-          <p>{storageError.message}</p>
-          <button type="button" className="rounded-md border px-4 py-2" onClick={retryStorage}>Retry</button>
-          {(!loading || storageError.recovery) && <button type="button" className="ml-2 rounded-md border px-4 py-2" onClick={downloadRecovery}>{loading ? 'Download recovery copies' : "Download this tab's changes"}</button>}
+        <div role="alert" className="mx-auto max-w-xl space-y-3 border border-[var(--border-color)] p-5 rounded-[6px]">
+          <h1 className="font-editorial text-3xl font-extrabold">Your habits could not be loaded</h1>
+          <p className="text-sm text-[var(--text-secondary)]">Saving is paused to protect your existing data. Do not clear the app&apos;s site data.</p>
+          <p className="font-meta text-xs text-[var(--accent)]">{storageError.message}</p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button type="button" className="btn-accent px-4 py-2 text-xs uppercase tracking-wider" onClick={retryStorage}>Retry</button>
+            {(!loading || storageError.recovery) && (
+              <button type="button" className="btn-outline px-4 py-2 text-xs uppercase tracking-wider" onClick={downloadRecovery}>
+                {loading ? 'Download recovery copies' : "Download this tab's changes"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     )
@@ -167,6 +199,8 @@ const Shell = () => {
         rewards={rewards}
         claimedRewards={claimedRewards}
         points={points}
+        lifetimePoints={lifetimePoints}
+        pointsSpent={pointsSpent}
         earnedBadges={earnedBadges}
         badgeDefinitions={badgeDefinitions}
         habits={habits}
@@ -190,86 +224,93 @@ const Shell = () => {
     ) : null
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-primary)' }}>
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 overflow-x-hidden px-4 pb-10 pt-6">
-        {/* Header */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <img
-              src="/icons/namami-icon.svg"
-              alt="NAMAMI logo"
-              className="h-12 w-12 rounded-lg"
-            />
-            <div>
-              <h1 className="text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>NAMAMI</h1>
-            <p className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>Your habit Tracker</p>
-            </div>
+    <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+      <div className="mx-auto flex max-w-4xl flex-col gap-5 px-4 pb-24 pt-5 sm:pb-10">
+        {/* Top Wordmark Bar */}
+        <header className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
+          <div className="flex items-center gap-2.5">
+            <GridNMark />
+            <span className="font-editorial text-2xl font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+              NAMAMI
+            </span>
           </div>
-          
-          {/* Simple Tab Navigation */}
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+
+          <div className="flex items-center gap-2.5">
             {installAvailable && (
               <button
+                type="button"
                 onClick={handleInstall}
                 disabled={installing}
-                className="rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors"
-                style={{
-                  backgroundColor: 'var(--active-bg)',
-                  color: 'var(--text-primary)',
-                  opacity: installing ? 0.6 : 1,
-                }}
+                className="btn-outline px-2.5 py-1.5 font-meta text-[11px] uppercase tracking-wider disabled:opacity-60"
               >
                 {installing ? 'Installing...' : 'Install'}
               </button>
             )}
-            <div className="flex w-full gap-1 rounded-lg p-1 sm:w-auto" style={{ backgroundColor: 'var(--bg-secondary)' }}>
             <button
-              onClick={() => dispatch({ type: 'setPage', payload: 'home' })}
-              className="flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors sm:flex-none sm:px-4"
-              style={{
-                backgroundColor: currentPage === 'home' ? 'var(--active-bg)' : 'transparent',
-                color: currentPage === 'home' ? 'var(--text-primary)' : 'var(--text-secondary)',
-              }}
+              type="button"
+              onClick={jumpToAddHabit}
+              aria-label="Jump to add habit"
+              title="Add habit"
+              className="btn-outline flex h-8 w-8 items-center justify-center font-meta text-base leading-none"
             >
-              Home
+              +
             </button>
-            <button
-              onClick={() => dispatch({ type: 'setPage', payload: 'rewards' })}
-              className="flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors sm:flex-none sm:px-4"
-              style={{
-                backgroundColor: currentPage === 'rewards' ? 'var(--active-bg)' : 'transparent',
-                color: currentPage === 'rewards' ? 'var(--text-primary)' : 'var(--text-secondary)',
-              }}
-            >
-              Rewards
-            </button>
-            <button
-              onClick={() => dispatch({ type: 'setPage', payload: 'settings' })}
-              className="flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors sm:flex-none sm:px-4"
-              style={{
-                backgroundColor: currentPage === 'settings' ? 'var(--active-bg)' : 'transparent',
-                color: currentPage === 'settings' ? 'var(--text-primary)' : 'var(--text-secondary)',
-              }}
-            >
-              Settings
-            </button>
-            </div>
           </div>
-        </div>
+        </header>
 
         {['save', 'conflict'].includes(storageError?.kind) && (
-          <div role="alert" className="rounded-md border p-3" style={{ color: 'var(--text-primary)' }}>
-            <p>Your latest changes could not be saved. Keep this app open and retry.</p>
-            <p>{storageError.message}</p>
-            <button type="button" className="mt-2 rounded-md border px-4 py-2" onClick={retryStorage}>Retry</button>
-            {storageError.kind === 'conflict' && <button type="button" className="ml-2 rounded-md border px-4 py-2" onClick={downloadRecovery}>Download this tab's changes</button>}
+          <div role="alert" className="surface-raised p-4">
+            <p className="text-sm font-semibold">Your latest changes could not be saved. Keep this app open and retry.</p>
+            <p className="mt-1 font-meta text-xs text-[var(--accent)]">{storageError.message}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="btn-accent px-3 py-1.5 text-xs uppercase tracking-wider" onClick={retryStorage}>Retry</button>
+              {storageError.kind === 'conflict' && (
+                <button type="button" className="btn-outline px-3 py-1.5 text-xs uppercase tracking-wider" onClick={downloadRecovery}>
+                  Download this tab&apos;s changes
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         <BadgeNotifications badges={earnedBadges} definitions={badgeDefinitions} />
 
         {/* Page Content */}
-        {pageContent}
+        <main>{pageContent}</main>
+
+        {/* Minimal Editorial Bottom / Inline Navigation */}
+        <nav
+          aria-label="Primary navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border-color)] bg-[var(--bg-primary)] sm:static sm:mt-4 sm:border-t sm:border-[var(--border-color)]"
+        >
+          <div className="mx-auto flex max-w-4xl items-center justify-around px-4 py-2.5 sm:justify-start sm:gap-8 sm:px-0">
+            {[
+              { id: 'home', label: 'Home' },
+              { id: 'rewards', label: 'Rewards' },
+              { id: 'settings', label: 'Settings' },
+            ].map((item) => {
+              const active = currentPage === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => dispatch({ type: 'setPage', payload: item.id })}
+                  className="relative py-1.5 font-meta text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
+                  style={{ color: active ? 'var(--text-primary)' : 'var(--text-secondary)' }}
+                >
+                  {item.label}
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 left-0 right-0 h-[2px]"
+                      style={{ backgroundColor: 'var(--accent)' }}
+                    />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </nav>
       </div>
     </div>
   )

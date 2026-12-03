@@ -1,9 +1,23 @@
+import { useId } from 'react'
 import CalendarHeatmap from 'react-calendar-heatmap'
 import { isHabitCompletedOnDate, goalOnDate } from '../utils/habitProgress'
 import 'react-calendar-heatmap/dist/styles.css'
 
-export const Heatmap = ({ history, habitColor, habitName, goalType, goalTarget, dailyValueHistory, freezeDates, goalHistory, goalChanges }) => {
-  const patternId = `freeze-${habitColor?.slice(1) || 'default'}`
+export const Heatmap = ({
+  history,
+  habitColor,
+  habitName,
+  goalType,
+  goalTarget,
+  dailyValueHistory,
+  freezeDates,
+  goalHistory,
+  goalChanges,
+}) => {
+  const uid = useId().replace(/:/g, '')
+  const patternId = `freeze-${uid}`
+  const containerId = `heatmap-${uid}`
+
   const endDate = new Date()
   const startDate = new Date()
   startDate.setDate(startDate.getDate() - 120)
@@ -18,7 +32,6 @@ export const Heatmap = ({ history, habitColor, habitName, goalType, goalTarget, 
   const endDateStr = formatDateString(endDate)
   const startDateStr = formatDateString(startDate)
 
-  // Build values for the entire date range to reflect partial progress
   const values = (() => {
     const vals = []
     const cursor = new Date(startDate)
@@ -31,37 +44,35 @@ export const Heatmap = ({ history, habitColor, habitName, goalType, goalTarget, 
       const done = isHabitCompletedOnDate(habit, key)
       const count = goal.goalType === 'binary' ? (done ? 1 : 0) : (dailyValueHistory?.[key] ?? 0)
       vals.push({ date: key, count, done, frozen, ...goal })
-      cursor.setDate(cursor.getDate() - -1) // increment by 1 day
+      cursor.setDate(cursor.getDate() + 1)
     }
     return vals
   })()
 
   return (
-    <div className="glass rounded-xl p-4">
-      <div className="flex items-center justify-between">
+    <div className="space-y-2.5 border-t border-[var(--border-color)] pt-4">
+      <div className="flex items-baseline justify-between gap-2">
         <div>
-          <h4 className="text-sm font-bold uppercase tracking-wider text-white">COMPLETION HEATMAP</h4>
-          {habitName && <p className="text-xs text-slate-400">{habitName}</p>}
-          {goalType !== 'binary' && (
-            <p className="text-xs text-slate-500">TARGET: {goalTarget} {goalType === 'count' ? 'ITEMS' : 'MIN'}</p>
-          )}
+          <h4 className="font-editorial text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
+            Consistency
+          </h4>
+          {habitName && <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{habitName}</p>}
         </div>
-        <span className="text-xs text-slate-400 font-medium">LAST 4 MONTHS</span>
+        <span className="font-meta text-[10px] uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
+          LAST 4 MONTHS
+        </span>
       </div>
-      <div className="mt-2 overflow-x-auto">
+
+      <div className="overflow-x-auto">
         <style>{`
-          #heatmap-${habitColor?.slice(1)} .color-github-1 { fill: ${habitColor} !important; opacity: 0.35 !important; filter: drop-shadow(0 0 4px ${habitColor}) !important; }
-          #heatmap-${habitColor?.slice(1)} .color-github-2 { fill: ${habitColor} !important; opacity: 0.55 !important; filter: drop-shadow(0 0 6px ${habitColor}) !important; }
-          #heatmap-${habitColor?.slice(1)} .color-github-3 { fill: ${habitColor} !important; opacity: 0.8 !important; filter: drop-shadow(0 0 8px ${habitColor}) !important; }
-          #heatmap-${habitColor?.slice(1)} .color-github-4 { fill: ${habitColor} !important; opacity: 1 !important; filter: drop-shadow(0 0 10px ${habitColor}) !important; }
-          #heatmap-${habitColor?.slice(1)} .color-freeze { fill: url(#${patternId}) !important; opacity: 1 !important; filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.3)) !important; }
+          #${containerId} .color-freeze { fill: url(#${patternId}) !important; opacity: 1 !important; }
         `}</style>
-        <div id={`heatmap-${habitColor?.slice(1)}`} className={`heatmap-${habitColor?.slice(1)}`}>
+        <div id={containerId}>
           <svg width="0" height="0" aria-hidden="true" focusable="false">
             <defs>
               <pattern id={patternId} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-                <rect width="6" height="6" fill={habitColor || '#00F5FF'} />
-                <rect width="2" height="6" fill="rgba(255,255,255,0.45)" />
+                <rect width="6" height="6" fill={habitColor || 'var(--text-secondary)'} opacity="0.45" />
+                <rect width="2" height="6" fill="var(--text-primary)" opacity="0.4" />
               </pattern>
             </defs>
           </svg>
@@ -74,25 +85,40 @@ export const Heatmap = ({ history, habitColor, habitName, goalType, goalTarget, 
               if (val.frozen) return 'color-freeze'
               if (val.done) return 'color-github-4'
               if (!val.count) return 'color-empty'
-              
-              // For binary habits, just show full intensity
               if (val.goalType === 'binary') return 'color-github-4'
-              
-              // For numeric goals, scale intensity based on count
+
               const target = val.goalTarget || 1
               const ratio = val.count / target
-              
-              // Only a recorded completion receives full intensity. A lower
-              // current target must not turn old partial progress into a success.
-              if (ratio >= 0.75) return 'color-github-3' // 75% of goal
-              if (ratio >= 0.5) return 'color-github-2' // 50% of goal
-              if (ratio > 0) return 'color-github-1' // Some activity
+              if (ratio >= 0.75) return 'color-github-3'
+              if (ratio >= 0.5) return 'color-github-2'
+              if (ratio > 0) return 'color-github-1'
               return 'color-empty'
             }}
             titleForValue={val => val ? `${val.date}: ${val.goalType === 'binary' ? (val.done ? 'Completed' : 'Incomplete') : `${val.count}/${val.goalTarget} ${val.goalType === 'duration' ? 'minutes' : 'completed'}`}` : ''}
             gutterSize={2}
             showWeekdayLabels
           />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 font-meta text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-[1px]" style={{ backgroundColor: 'var(--accent)' }} />
+            Completed
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-[1px]" style={{ backgroundColor: 'var(--cell-empty)' }} />
+            Missed
+          </span>
+        </div>
+        <div className="flex items-center gap-1">
+          <span>Less</span>
+          <span className="inline-block h-2.5 w-2.5 rounded-[1px]" style={{ backgroundColor: 'var(--cell-empty)' }} />
+          <span className="inline-block h-2.5 w-2.5 rounded-[1px]" style={{ backgroundColor: 'var(--accent)', opacity: 0.45 }} />
+          <span className="inline-block h-2.5 w-2.5 rounded-[1px]" style={{ backgroundColor: 'var(--accent)', opacity: 0.75 }} />
+          <span className="inline-block h-2.5 w-2.5 rounded-[1px]" style={{ backgroundColor: 'var(--accent)' }} />
+          <span>More</span>
         </div>
       </div>
     </div>
