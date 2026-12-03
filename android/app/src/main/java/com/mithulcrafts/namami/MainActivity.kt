@@ -178,7 +178,7 @@ class MainActivity : AppCompatActivity() {
                     else -> JSONObject().put("permission", type).put("granted", false)
                 }
             },
-            onGetScreenTime = { date, endDate -> screenTimeTracker.getScreenTime(date, endDate) },
+            onGetScreenTime = { date, endDate, cutoffTime -> screenTimeTracker.getScreenTime(date, endDate, cutoffTime) },
             onGetSteps = { date -> healthConnectTracker.getSteps(date) },
             onGetSleepData = { date -> healthConnectTracker.getSleepData(date) },
             onScheduleReminder = { config -> notificationScheduler.scheduleReminder(config) },

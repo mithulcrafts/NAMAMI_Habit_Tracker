@@ -3,9 +3,10 @@ import { namamiBridge } from './nativeBridge'
 
 export const AUTO_RULE_TYPES = {
   screen_time: { label: 'Screen time', unit: 'minutes', defaultOperator: 'less_than' },
+  app_limit: { label: 'App usage limit', unit: 'minutes', defaultOperator: 'less_than_or_equal' },
   steps: { label: 'Daily steps', unit: 'steps', defaultOperator: 'greater_than_or_equal' },
   sleep: { label: 'Sleep duration', unit: 'minutes', defaultOperator: 'greater_than_or_equal' },
-  avoid_app_after: { label: 'Avoid app after 10 PM', unit: 'minutes', defaultOperator: 'less_than_or_equal' },
+  avoid_app_after: { label: 'Avoid usage after custom time', unit: 'minutes', defaultOperator: 'less_than_or_equal' },
 }
 
 export const compareMetric = (operator, observed, target) => {
@@ -52,25 +53,38 @@ export const evaluateRule = (rule, observedValue, { dateKey, today = todayKey() 
   }
 }
 
+const findMatchingApp = (apps, packageOrName) => {
+  if (!packageOrName || !Array.isArray(apps)) return null
+  const query = String(packageOrName).trim().toLowerCase()
+  if (!query) return null
+  return (
+    apps.find((a) => a.packageName?.toLowerCase() === query) ||
+    apps.find((a) => a.appName?.toLowerCase() === query) ||
+    apps.find((a) => a.appName?.toLowerCase().includes(query))
+  ) || null
+}
+
 export const extractObservedMetric = (rule, metricData) => {
   if (!metricData) return { available: false, value: null }
 
-  if (rule.type === 'screen_time') {
+  if (rule.type === 'screen_time' || rule.type === 'app_limit') {
     if (!metricData.permissionGranted) return { available: false, needsPermission: 'usage_stats', value: null }
-    if (rule.packageName && Array.isArray(metricData.apps)) {
-      const app = metricData.apps.find((a) => a.packageName === rule.packageName)
-      return { available: true, value: app ? app.minutes : 0 }
+    const targetApp = rule.packageName?.trim()
+    if (targetApp) {
+      const app = findMatchingApp(metricData.apps, targetApp)
+      return { available: true, value: app ? (app.minutes ?? 0) : 0 }
     }
     return { available: true, value: metricData.totalMinutes ?? 0 }
   }
 
   if (rule.type === 'avoid_app_after') {
     if (!metricData.permissionGranted) return { available: false, needsPermission: 'usage_stats', value: null }
-    if (rule.packageName && Array.isArray(metricData.apps)) {
-      const app = metricData.apps.find((a) => a.packageName === rule.packageName)
-      return { available: true, value: app ? (app.after22Minutes ?? 0) : 0 }
+    const targetApp = rule.packageName?.trim()
+    if (targetApp) {
+      const app = findMatchingApp(metricData.apps, targetApp)
+      return { available: true, value: app ? (app.afterCutoffMinutes ?? app.after22Minutes ?? 0) : 0 }
     }
-    return { available: true, value: metricData.after22Minutes ?? 0 }
+    return { available: true, value: metricData.afterCutoffMinutes ?? metricData.after22Minutes ?? 0 }
   }
 
   if (rule.type === 'steps') {
@@ -97,8 +111,10 @@ export const verifyHabitForDate = async (habit, dateKey, bridge = namamiBridge, 
   }
 
   let res
-  if (rule.type === 'screen_time' || rule.type === 'avoid_app_after') {
+  if (rule.type === 'screen_time' || rule.type === 'app_limit') {
     res = await bridge.getScreenTime(dateKey)
+  } else if (rule.type === 'avoid_app_after') {
+    res = await bridge.getScreenTime(dateKey, { cutoffTime: rule.cutoffTime || '22:00' })
   } else if (rule.type === 'steps') {
     res = await bridge.getSteps(dateKey)
   } else if (rule.type === 'sleep') {
@@ -136,6 +152,8 @@ export const verifyHabitForDate = async (habit, dateKey, bridge = namamiBridge, 
       observedValue: evaluation.observedValue,
       target: Number(rule.target),
       operator: rule.operator,
+      ...(rule.packageName ? { packageName: rule.packageName } : {}),
+      ...(rule.type === 'avoid_app_after' ? { cutoffTime: rule.cutoffTime || '22:00' } : {}),
       dateKey,
       verifiedAt,
     },

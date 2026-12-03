@@ -149,6 +149,7 @@ export const Home = ({
           streakFreezes={streakFreezes}
           onUseStreakFreeze={onUseStreakFreeze}
           onUpdateHabitGamification={onUpdateHabitGamification}
+          onToggleCompletion={onToggle}
           onVerifyHabit={onVerifyHabit}
           onScheduleReminder={onScheduleReminder}
           onClose={() => setOpenDetailHabitId(null)}

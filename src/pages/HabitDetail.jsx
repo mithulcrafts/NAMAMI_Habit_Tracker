@@ -25,11 +25,13 @@ export const HabitDetail = ({
   mithuraHistory = [],
   streakFreezes = 0,
   onUseStreakFreeze,
+  onToggleCompletion,
   onVerifyHabit,
   onScheduleReminder,
   onClose,
   onUpdateHabitGamification,
 }) => {
+  const [selectedVerifyDate, setSelectedVerifyDate] = useState(() => todayKey())
   const [verifyFeedback, setVerifyFeedback] = useState(null)
   const [reminderTime, setReminderTime] = useState(
     () => `${String(habit?.reminder?.hour ?? 20).padStart(2, '0')}:${String(habit?.reminder?.minute ?? 0).padStart(2, '0')}`,
@@ -159,41 +161,84 @@ export const HabitDetail = ({
 
       {/* Automatic Verification & Native Reminder */}
       {habit.autoVerification?.enabled && (
-        <div className="surface-raised space-y-2 p-4">
+        <div className="surface-raised space-y-2.5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="font-meta text-[11px] uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
                 AUTOMATIC VERIFICATION
               </p>
               <p className="mt-0.5 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                {habit.autoVerification.type.replaceAll('_', ' ')} ({habit.autoVerification.operator.replaceAll('_', ' ')} {habit.autoVerification.target} {habit.autoVerification.unit})
+                {habit.autoVerification.type.replaceAll('_', ' ')} ({habit.autoVerification.operator.replaceAll('_', ' ')} {habit.autoVerification.target} {habit.autoVerification.unit}
+                {habit.autoVerification.type === 'avoid_app_after' ? ` · after ${habit.autoVerification.cutoffTime || '22:00'}` : ''}
+                {habit.autoVerification.packageName ? ` · app: ${habit.autoVerification.packageName}` : ''})
               </p>
             </div>
-            {onVerifyHabit && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await onVerifyHabit(habit.id, today)
-                  if (res?.ok) {
-                    setVerifyFeedback(
-                      res.status === 'pending_end_of_day'
-                        ? `Current: ${res.observedValue} ${res.unit} (verifies at day end)`
-                        : `Verified: ${res.observedValue} ${res.unit} (${res.passed ? 'Passed' : 'Not met'})`,
-                    )
-                  } else {
-                    setVerifyFeedback(`Verification unavailable (${res?.status || 'error'})`)
-                  }
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                aria-label="Verification date"
+                max={today}
+                value={selectedVerifyDate}
+                onChange={(e) => {
+                  setSelectedVerifyDate(e.target.value || today)
+                  setVerifyFeedback(null)
                 }}
-                className="btn-outline px-3 py-1.5 font-meta text-xs uppercase tracking-wider"
-              >
-                Verify now
-              </button>
-            )}
+                className="px-2 py-1 font-meta text-xs"
+              />
+              {onVerifyHabit && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await onVerifyHabit(habit.id, selectedVerifyDate)
+                    if (res?.ok) {
+                      setVerifyFeedback(
+                        res.status === 'pending_end_of_day'
+                          ? `Current (${selectedVerifyDate}): ${res.observedValue} ${res.unit} (verifies at day end)`
+                          : `Verified (${selectedVerifyDate}): ${res.observedValue} ${res.unit} (${res.passed ? 'Passed' : 'Not met'})`,
+                      )
+                    } else {
+                      setVerifyFeedback(`Verification unavailable (${res?.status || 'error'})`)
+                    }
+                  }}
+                  className="btn-outline px-3 py-1.5 font-meta text-xs uppercase tracking-wider"
+                >
+                  Verify now
+                </button>
+              )}
+              {onToggleCompletion && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = habit.goalType === 'binary' ? null : (habit.goalTarget || 1)
+                      onToggleCompletion(habit.id, selectedVerifyDate, true, val)
+                      setVerifyFeedback(`Manually marked Done for ${selectedVerifyDate}`)
+                    }}
+                    className="btn-outline px-2.5 py-1.5 font-meta text-xs uppercase tracking-wider"
+                  >
+                    Mark Done
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = habit.goalType === 'binary' ? null : 0
+                      onToggleCompletion(habit.id, selectedVerifyDate, false, val)
+                      setVerifyFeedback(`Manually marked Not Done for ${selectedVerifyDate}`)
+                    }}
+                    className="btn-outline px-2.5 py-1.5 font-meta text-xs uppercase tracking-wider"
+                  >
+                    Mark Not Done
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-          {habit.verificationEvidence?.[today] && (
+          {habit.verificationEvidence?.[selectedVerifyDate] && (
             <p className="font-meta text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-              Evidence ({today}): {habit.verificationEvidence[today].observedValue ?? '—'} ·{' '}
-              {habit.verificationEvidence[today].manualOverride ? 'Manually overridden' : habit.verificationEvidence[today].status}
+              Evidence ({selectedVerifyDate}): {habit.verificationEvidence[selectedVerifyDate].observedValue ?? '—'} ·{' '}
+              {habit.verificationEvidence[selectedVerifyDate].manualOverride
+                ? `Manually overridden (${isHabitCompletedOnDate(habit, selectedVerifyDate) ? 'Done' : 'Not done'})`
+                : habit.verificationEvidence[selectedVerifyDate].status}
             </p>
           )}
           {verifyFeedback && (

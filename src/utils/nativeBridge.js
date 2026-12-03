@@ -74,7 +74,16 @@ const invokeNative = (method, payload = {}) => {
 export const namamiBridge = {
   isNative: isNativeAndroid,
 
-  getScreenTime: (date, endDate) => invokeNative('getScreenTime', { date, ...(endDate ? { endDate } : {}) }),
+  getScreenTime: (date, optionsOrEndDate) => {
+    const opts = typeof optionsOrEndDate === 'string'
+      ? { endDate: optionsOrEndDate }
+      : (optionsOrEndDate || {})
+    return invokeNative('getScreenTime', {
+      date,
+      ...(opts.endDate ? { endDate: opts.endDate } : {}),
+      ...(opts.cutoffTime ? { cutoffTime: opts.cutoffTime } : {}),
+    })
+  },
 
   getSteps: (date) => invokeNative('getSteps', { date }),
 

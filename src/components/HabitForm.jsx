@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { todayKey } from '../utils/date'
 import { pickHabitConfiguration } from '../utils/habitConfiguration'
 import { isValidScoringPatch } from '../utils/scoringValidation'
 import { AUTO_RULE_TYPES } from '../utils/autoVerification'
+import { namamiBridge } from '../utils/nativeBridge'
 
 const defaultData = {
   name: '',
@@ -66,6 +67,20 @@ const getInitialFormData = (initial) => {
 export const HabitForm = ({ onSave, onCancel, initial, existingCategories = [] }) => {
   const categoryOptions = Array.from(new Set([...CATEGORIES, ...existingCategories.filter(Boolean)]))
   const [form, setForm] = useState(() => getInitialFormData(initial))
+  const [detectedApps, setDetectedApps] = useState([])
+
+  useEffect(() => {
+    let active = true
+    if (!namamiBridge.isNative()) return undefined
+    namamiBridge.getScreenTime(todayKey()).then((res) => {
+      if (active && res?.ok && Array.isArray(res.data?.apps)) {
+        setDetectedApps(res.data.apps)
+      }
+    }).catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
   const [customMode, setCustomMode] = useState(() =>
     Boolean(initial?.category && !categoryOptions.includes(initial.category)),
   )
@@ -425,6 +440,8 @@ export const HabitForm = ({ onSave, onCancel, initial, existingCategories = [] }
                   operator: meta.defaultOperator,
                   target: type === 'steps' ? 8000 : type === 'sleep' ? 420 : type === 'screen_time' ? 240 : 0,
                   unit: meta.unit,
+                  ...(type === 'avoid_app_after' ? { cutoffTime: p.autoVerification?.cutoffTime || '22:00' } : {}),
+                  ...(p.autoVerification?.packageName ? { packageName: p.autoVerification.packageName } : {}),
                 },
               }))
             }
@@ -432,52 +449,109 @@ export const HabitForm = ({ onSave, onCancel, initial, existingCategories = [] }
         >
           <option value="manual">Manual check-in (default)</option>
           <option value="screen_time">Screen time (minutes)</option>
+          <option value="app_limit">Limit / stop specific app usage (minutes)</option>
           <option value="steps">Daily steps</option>
           <option value="sleep">Sleep duration (minutes)</option>
-          <option value="avoid_app_after">Avoid usage after 10 PM (minutes)</option>
+          <option value="avoid_app_after">Avoid usage after custom time (minutes)</option>
         </select>
 
         {form.autoVerification?.enabled && (
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label htmlFor="habit-auto-operator" className="font-meta text-[10px] uppercase" style={{ color: 'var(--text-secondary)' }}>
-                RULE
-              </label>
-              <select
-                id="habit-auto-operator"
-                className="mt-1 w-full px-2.5 py-1.5 text-xs"
-                value={form.autoVerification.operator}
-                onChange={(e) =>
-                  setForm((p) => ({
-                    ...p,
-                    autoVerification: { ...p.autoVerification, operator: e.target.value },
-                  }))
-                }
-              >
-                <option value="less_than">Less than (&lt;)</option>
-                <option value="less_than_or_equal">At most (&le;)</option>
-                <option value="greater_than_or_equal">At least (&ge;)</option>
-                <option value="greater_than">More than (&gt;)</option>
-              </select>
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="habit-auto-operator" className="font-meta text-[10px] uppercase" style={{ color: 'var(--text-secondary)' }}>
+                  RULE
+                </label>
+                <select
+                  id="habit-auto-operator"
+                  className="mt-1 w-full px-2.5 py-1.5 text-xs"
+                  value={form.autoVerification.operator}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      autoVerification: { ...p.autoVerification, operator: e.target.value },
+                    }))
+                  }
+                >
+                  <option value="less_than">Less than (&lt;)</option>
+                  <option value="less_than_or_equal">At most (&le;)</option>
+                  <option value="greater_than_or_equal">At least (&ge;)</option>
+                  <option value="greater_than">More than (&gt;)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="habit-auto-target" className="font-meta text-[10px] uppercase" style={{ color: 'var(--text-secondary)' }}>
+                  TARGET ({form.autoVerification.unit}){form.autoVerification.type === 'app_limit' ? ' · 0 = STOP' : ''}
+                </label>
+                <input
+                  id="habit-auto-target"
+                  type="number"
+                  min="0"
+                  className="mt-1 w-full px-2.5 py-1.5 text-xs"
+                  value={form.autoVerification.target ?? 0}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      autoVerification: { ...p.autoVerification, target: Number(e.target.value) },
+                    }))
+                  }
+                />
+              </div>
             </div>
-            <div>
-              <label htmlFor="habit-auto-target" className="font-meta text-[10px] uppercase" style={{ color: 'var(--text-secondary)' }}>
-                TARGET ({form.autoVerification.unit})
-              </label>
-              <input
-                id="habit-auto-target"
-                type="number"
-                min="0"
-                className="mt-1 w-full px-2.5 py-1.5 text-xs"
-                value={form.autoVerification.target ?? 0}
-                onChange={(e) =>
-                  setForm((p) => ({
-                    ...p,
-                    autoVerification: { ...p.autoVerification, target: Number(e.target.value) },
-                  }))
-                }
-              />
-            </div>
+
+            {(form.autoVerification.type === 'avoid_app_after' ||
+              form.autoVerification.type === 'app_limit' ||
+              form.autoVerification.type === 'screen_time') && (
+              <div className={form.autoVerification.type === 'avoid_app_after' ? 'grid grid-cols-2 gap-2' : ''}>
+                {form.autoVerification.type === 'avoid_app_after' && (
+                  <div>
+                    <label htmlFor="habit-auto-cutoff" className="font-meta text-[10px] uppercase" style={{ color: 'var(--text-secondary)' }}>
+                      CUTOFF TIME
+                    </label>
+                    <input
+                      id="habit-auto-cutoff"
+                      type="time"
+                      className="mt-1 w-full px-2.5 py-1.5 text-xs"
+                      value={form.autoVerification.cutoffTime || '22:00'}
+                      onChange={(e) =>
+                        setForm((p) => ({
+                          ...p,
+                          autoVerification: { ...p.autoVerification, cutoffTime: e.target.value || '22:00' },
+                        }))
+                      }
+                    />
+                  </div>
+                )}
+                <div>
+                  <label htmlFor="habit-auto-app" className="font-meta text-[10px] uppercase" style={{ color: 'var(--text-secondary)' }}>
+                    {form.autoVerification.type === 'app_limit' ? 'APP NAME OR PACKAGE' : 'APP FILTER (OPTIONAL)'}
+                  </label>
+                  <input
+                    id="habit-auto-app"
+                    type="text"
+                    list="namami-detected-apps"
+                    placeholder="e.g. Instagram or com.instagram.android"
+                    className="mt-1 w-full px-2.5 py-1.5 text-xs"
+                    value={form.autoVerification.packageName || ''}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        autoVerification: { ...p.autoVerification, packageName: e.target.value },
+                      }))
+                    }
+                  />
+                  {detectedApps.length > 0 && (
+                    <datalist id="namami-detected-apps">
+                      {detectedApps.map((app) => (
+                        <option key={app.packageName} value={app.packageName}>
+                          {app.appName}
+                        </option>
+                      ))}
+                    </datalist>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

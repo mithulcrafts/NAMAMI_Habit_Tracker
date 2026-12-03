@@ -763,7 +763,8 @@ export const AppProvider = ({ children }) => {
       const nextHabits = previous.habits.map((habit) => {
         if (habit.id !== habitId) return habit
         const existingEvidence = habit.verificationEvidence?.[dateKey]
-        if (existingEvidence?.manualOverride) return habit
+        const hasManualHistoryEntry = habit.history?.[dateKey] !== undefined && !existingEvidence
+        if (existingEvidence?.manualOverride || hasManualHistoryEntry) return habit
         changed = true
         const verificationEvidence = {
           ...(habit.verificationEvidence || {}),

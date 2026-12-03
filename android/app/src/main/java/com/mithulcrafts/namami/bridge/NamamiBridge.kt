@@ -25,7 +25,7 @@ class NamamiBridge(
     private val database: NamamiDatabase,
     private val onCapabilities: suspend () -> JSONObject,
     private val onRequestPermission: suspend (String) -> JSONObject,
-    private val onGetScreenTime: suspend (String, String?) -> JSONObject,
+    private val onGetScreenTime: suspend (String, String?, String) -> JSONObject,
     private val onGetSteps: suspend (String) -> JSONObject,
     private val onGetSleepData: suspend (String) -> JSONObject,
     private val onScheduleReminder: suspend (JSONObject) -> JSONObject,
@@ -74,10 +74,11 @@ class NamamiBridge(
             "getScreenTime" -> {
                 val date = payload.optString("date", "")
                 val endDate = payload.optString("endDate", "").takeIf { it.isNotBlank() }
+                val cutoffTime = payload.optString("cutoffTime", "22:00").ifBlank { "22:00" }
                 if (!dateRegex.matches(date) || (endDate != null && !dateRegex.matches(endDate))) {
                     errorResponse("INVALID_DATE", "Expected YYYY-MM-DD date string.")
                 } else {
-                    okResponse(onGetScreenTime(date, endDate))
+                    okResponse(onGetScreenTime(date, endDate, cutoffTime))
                 }
             }
 

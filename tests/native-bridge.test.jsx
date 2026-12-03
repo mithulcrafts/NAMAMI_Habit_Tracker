@@ -152,4 +152,84 @@ describe('Native Android Bridge & Automatic Verification', () => {
     })
     expect(result.current.habits[0].history['2026-12-03']).toBe(false)
   })
+
+  it('supports app_limit by app name/package and custom cutoffTime for avoid_app_after', async () => {
+    const mockBridge = {
+      getScreenTime: vi.fn(async (_date, opts) => ({
+        ok: true,
+        data: {
+          permissionGranted: true,
+          cutoffTime: opts?.cutoffTime || '22:00',
+          totalMinutes: 120,
+          afterCutoffMinutes: opts?.cutoffTime === '21:30' ? 15 : 0,
+          apps: [
+            { packageName: 'com.instagram.android', appName: 'Instagram', minutes: 0, afterCutoffMinutes: 0 },
+            { packageName: 'com.google.android.youtube', appName: 'YouTube', minutes: 25, afterCutoffMinutes: 15 },
+          ],
+        },
+      })),
+    }
+
+    const stopInsta = await verifyHabitForDate(
+      {
+        id: 'app-stop',
+        autoVerification: {
+          enabled: true,
+          type: 'app_limit',
+          operator: 'less_than_or_equal',
+          target: 0,
+          unit: 'minutes',
+          packageName: 'Instagram',
+        },
+      },
+      '2026-12-03',
+      mockBridge,
+      '2026-12-04',
+    )
+    expect(stopInsta.ok).toBe(true)
+    expect(stopInsta.passed).toBe(true)
+    expect(stopInsta.observedValue).toBe(0)
+
+    const limitYt = await verifyHabitForDate(
+      {
+        id: 'app-limit',
+        autoVerification: {
+          enabled: true,
+          type: 'app_limit',
+          operator: 'less_than_or_equal',
+          target: 15,
+          unit: 'minutes',
+          packageName: 'com.google.android.youtube',
+        },
+      },
+      '2026-12-03',
+      mockBridge,
+      '2026-12-04',
+    )
+    expect(limitYt.ok).toBe(true)
+    expect(limitYt.passed).toBe(false)
+    expect(limitYt.observedValue).toBe(25)
+
+    const customCutoff = await verifyHabitForDate(
+      {
+        id: 'cutoff-custom',
+        autoVerification: {
+          enabled: true,
+          type: 'avoid_app_after',
+          operator: 'less_than_or_equal',
+          target: 0,
+          unit: 'minutes',
+          cutoffTime: '21:30',
+        },
+      },
+      '2026-12-03',
+      mockBridge,
+      '2026-12-04',
+    )
+    expect(mockBridge.getScreenTime).toHaveBeenCalledWith('2026-12-03', { cutoffTime: '21:30' })
+    expect(customCutoff.ok).toBe(true)
+    expect(customCutoff.passed).toBe(false)
+    expect(customCutoff.observedValue).toBe(15)
+    expect(customCutoff.evidence.cutoffTime).toBe('21:30')
+  })
 })
