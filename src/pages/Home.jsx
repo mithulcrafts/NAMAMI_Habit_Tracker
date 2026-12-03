@@ -231,6 +231,7 @@ export const Home = ({
             <HabitForm
               key={editing?.id ?? 'new-habit-form'}
               initial={editing}
+              existingCategories={availableCategories.filter((c) => c !== 'All')}
               onSave={(data) => {
                 if (editing) {
                   onEditHabit(editing.id, data)

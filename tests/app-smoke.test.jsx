@@ -38,12 +38,13 @@ it('keeps Home, Rewards, Settings, habit creation, check-ins and theme saving wo
   expect(repoLink.getAttribute('href')).toBe('https://github.com/mithulcrafts/NAMAMI_Habit_Tracker')
 
   fireEvent.change(screen.getByLabelText('HABIT NAME'), { target: { value: 'New test habit' } })
-  fireEvent.change(screen.getByLabelText('CATEGORY'), { target: { value: 'Learning' } })
+  fireEvent.change(screen.getByLabelText('CATEGORY'), { target: { value: '__custom__' } })
+  fireEvent.change(screen.getByLabelText('Custom category'), { target: { value: 'Spiritual' } })
   fireEvent.click(screen.getByRole('button', { name: /^add habit$/i }))
   await waitFor(() => expect(storage.records.get(KEY).habits).toHaveLength(2))
-  expect(storage.records.get(KEY).habits[1].category).toBe('Learning')
+  expect(storage.records.get(KEY).habits[1].category).toBe('Spiritual')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Learning' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Spiritual' }))
   expect(screen.getByText('New test habit')).toBeTruthy()
   expect(screen.queryByText(makeState().habits[0].name)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'All' }))

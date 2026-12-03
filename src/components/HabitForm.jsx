@@ -62,8 +62,12 @@ const getInitialFormData = (initial) => {
   }
 }
 
-export const HabitForm = ({ onSave, onCancel, initial }) => {
+export const HabitForm = ({ onSave, onCancel, initial, existingCategories = [] }) => {
+  const categoryOptions = Array.from(new Set([...CATEGORIES, ...existingCategories.filter(Boolean)]))
   const [form, setForm] = useState(() => getInitialFormData(initial))
+  const [customMode, setCustomMode] = useState(() =>
+    Boolean(initial?.category && !categoryOptions.includes(initial.category)),
+  )
 
   const toggleDay = (index) => {
     setForm((prev) => {
@@ -92,12 +96,19 @@ export const HabitForm = ({ onSave, onCancel, initial }) => {
       return
     }
 
-    const dataToSave = { ...form, startDate: form.startDate || todayKey() }
+    const dataToSave = {
+      ...form,
+      category: (form.category || '').trim() || 'General',
+      startDate: form.startDate || todayKey(),
+    }
     if (dataToSave.isDailyHabit) {
       delete dataToSave.targetDays
     }
     onSave(dataToSave)
-    if (!initial) setForm(getInitialFormData())
+    if (!initial) {
+      setForm(getInitialFormData())
+      setCustomMode(false)
+    }
   }
 
   const isFormValid = () => {
@@ -141,13 +152,35 @@ export const HabitForm = ({ onSave, onCancel, initial }) => {
         <select
           id="habit-category"
           className="mt-1.5 w-full px-3 py-2 text-sm"
-          value={form.category || 'General'}
-          onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
+          value={customMode ? '__custom__' : (form.category || 'General')}
+          onChange={(e) => {
+            const value = e.target.value
+            if (value === '__custom__') {
+              setCustomMode(true)
+              setForm((p) => ({ ...p, category: categoryOptions.includes(p.category) ? '' : p.category }))
+            } else {
+              setCustomMode(false)
+              setForm((p) => ({ ...p, category: value }))
+            }
+          }}
         >
-          {CATEGORIES.map((cat) => (
+          {categoryOptions.map((cat) => (
             <option key={cat} value={cat}>{cat}</option>
           ))}
+          <option value="__custom__">+ Custom category...</option>
         </select>
+        {customMode && (
+          <input
+            id="habit-custom-category"
+            type="text"
+            aria-label="Custom category"
+            className="mt-2 w-full px-3 py-2 text-sm"
+            placeholder="Enter custom category (e.g. Reading)"
+            value={form.category ?? ''}
+            onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
+            required
+          />
+        )}
       </div>
 
       <div>
