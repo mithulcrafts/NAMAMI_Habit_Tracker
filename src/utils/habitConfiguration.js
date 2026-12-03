@@ -3,6 +3,7 @@
 const EDITABLE_FIELDS = [
   'name', 'description', 'category', 'frequency', 'customDays', 'isDailyHabit', 'targetDays',
   'goalType', 'goalTarget', 'habitColor', 'customPoints', 'customStreakBonuses', 'startDate',
+  'autoVerification', 'reminder',
 ]
 
 export const pickHabitConfiguration = (data) => Object.fromEntries(

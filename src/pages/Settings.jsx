@@ -6,6 +6,8 @@ export const Settings = ({
   onUpdate,
   onAdjustMithura,
   storagePersistence,
+  nativeCapabilities,
+  onRequestNativePermission,
   onExportBackup,
   onImportBackup,
 }) => {
@@ -159,6 +161,11 @@ export const Settings = ({
         onExportBackup={onExportBackup}
         onImportBackup={onImportBackup ? handleImport : undefined}
       />
+
+      <NativeAndroidSection
+        capabilities={nativeCapabilities}
+        onRequestPermission={onRequestNativePermission}
+      />
     </div>
   )
 }
@@ -299,6 +306,67 @@ const DataBackupSection = ({ storagePersistence, onExportBackup, onImportBackup 
         >
           {feedback.text}
         </p>
+      )}
+    </div>
+  )
+}
+
+const NativeAndroidSection = ({ capabilities, onRequestPermission }) => {
+  const isNative = Boolean(capabilities?.native)
+
+  return (
+    <div className="glass space-y-2.5 p-4">
+      <p className="font-meta text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
+        NATIVE ANDROID & PERMISSIONS
+      </p>
+      {!isNative ? (
+        <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+          Running in browser PWA mode. Screen-time tracking, Health Connect (steps &amp; sleep), native reminders, and home screen widgets activate automatically in the NAMAMI Android app.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+            Device data is processed locally on-device and never sent to external servers.
+          </p>
+          {[
+            {
+              key: 'usage_stats',
+              label: 'Usage Access (Screen Time)',
+              granted: Boolean(capabilities.usagePermissionGranted),
+              available: true,
+            },
+            {
+              key: 'health_connect',
+              label: 'Health Connect (Steps & Sleep)',
+              granted: Boolean(capabilities.healthPermissionGranted),
+              available: Boolean(capabilities.healthConnectAvailable),
+            },
+            {
+              key: 'notifications',
+              label: 'Notifications (Daily Reminders)',
+              granted: Boolean(capabilities.notificationPermissionGranted),
+              available: true,
+            },
+          ].map((item) => (
+            <div key={item.key} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+              <div>
+                <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>{item.label}</p>
+                <p className="font-meta text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+                  {!item.available ? 'Unavailable on this device' : item.granted ? 'Granted' : 'Not granted'}
+                </p>
+              </div>
+              {item.available && !item.granted && onRequestPermission && (
+                <button
+                  type="button"
+                  onClick={() => onRequestPermission(item.key)}
+                  className="btn-outline px-3 py-1 font-meta text-[11px] uppercase tracking-wider"
+                >
+                  Grant access
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
       )}
     </div>
   )

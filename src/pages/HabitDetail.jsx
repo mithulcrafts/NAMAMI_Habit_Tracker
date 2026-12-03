@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { MithuraHistory } from '../components/MithuraHistory'
 import { Heatmap } from '../components/Heatmap'
 import { ProgressCharts } from '../components/ProgressCharts'
@@ -24,9 +25,18 @@ export const HabitDetail = ({
   mithuraHistory = [],
   streakFreezes = 0,
   onUseStreakFreeze,
+  onVerifyHabit,
+  onScheduleReminder,
   onClose,
   onUpdateHabitGamification,
 }) => {
+  const [verifyFeedback, setVerifyFeedback] = useState(null)
+  const [reminderTime, setReminderTime] = useState(
+    () => `${String(habit?.reminder?.hour ?? 20).padStart(2, '0')}:${String(habit?.reminder?.minute ?? 0).padStart(2, '0')}`,
+  )
+  const [reminderEnabled, setReminderEnabled] = useState(() => Boolean(habit?.reminder?.enabled))
+  const [reminderStatus, setReminderStatus] = useState(null)
+
   if (!habit) return null
 
   const completionRate = habit.completionRate ?? 0
@@ -146,6 +156,93 @@ export const HabitDetail = ({
 
       {/* Habit Gamification Settings Rows */}
       <HabitGamificationPanel habit={habit} onUpdate={onUpdateHabitGamification} />
+
+      {/* Automatic Verification & Native Reminder */}
+      {habit.autoVerification?.enabled && (
+        <div className="surface-raised space-y-2 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-meta text-[11px] uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
+                AUTOMATIC VERIFICATION
+              </p>
+              <p className="mt-0.5 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                {habit.autoVerification.type.replaceAll('_', ' ')} ({habit.autoVerification.operator.replaceAll('_', ' ')} {habit.autoVerification.target} {habit.autoVerification.unit})
+              </p>
+            </div>
+            {onVerifyHabit && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await onVerifyHabit(habit.id, today)
+                  if (res?.ok) {
+                    setVerifyFeedback(
+                      res.status === 'pending_end_of_day'
+                        ? `Current: ${res.observedValue} ${res.unit} (verifies at day end)`
+                        : `Verified: ${res.observedValue} ${res.unit} (${res.passed ? 'Passed' : 'Not met'})`,
+                    )
+                  } else {
+                    setVerifyFeedback(`Verification unavailable (${res?.status || 'error'})`)
+                  }
+                }}
+                className="btn-outline px-3 py-1.5 font-meta text-xs uppercase tracking-wider"
+              >
+                Verify now
+              </button>
+            )}
+          </div>
+          {habit.verificationEvidence?.[today] && (
+            <p className="font-meta text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+              Evidence ({today}): {habit.verificationEvidence[today].observedValue ?? '—'} ·{' '}
+              {habit.verificationEvidence[today].manualOverride ? 'Manually overridden' : habit.verificationEvidence[today].status}
+            </p>
+          )}
+          {verifyFeedback && (
+            <p className="font-meta text-[11px]" style={{ color: 'var(--accent)' }}>
+              {verifyFeedback}
+            </p>
+          )}
+        </div>
+      )}
+
+      {onScheduleReminder && (
+        <div className="surface-raised flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <p className="font-meta text-[11px] uppercase tracking-[0.14em]" style={{ color: 'var(--text-secondary)' }}>
+              DAILY REMINDER (ANDROID)
+            </p>
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              Schedule a native daily check-in notification
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="time"
+              aria-label="Reminder time"
+              value={reminderTime}
+              onChange={(e) => setReminderTime(e.target.value)}
+              className="px-2 py-1 font-meta text-xs"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                const [h, m] = reminderTime.split(':').map(Number)
+                const nextEnabled = !reminderEnabled
+                const res = await onScheduleReminder(habit.id, { enabled: nextEnabled, hour: h || 20, minute: m || 0 })
+                setReminderEnabled(nextEnabled)
+                setReminderStatus(res?.ok ? (nextEnabled ? `Scheduled for ${reminderTime}` : 'Reminder disabled') : 'Saved locally (Android app required for native alarm)')
+              }}
+              className="btn-outline px-3 py-1.5 font-meta text-xs uppercase tracking-wider"
+            >
+              {reminderEnabled ? 'Disable reminder' : 'Enable reminder'}
+            </button>
+          </div>
+          {reminderStatus && (
+            <p className="w-full font-meta text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+              {reminderStatus}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Habit MITHURA Breakdown */}
       <div>

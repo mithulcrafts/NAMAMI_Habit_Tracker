@@ -7,6 +7,8 @@ import {
 
 import { ensurePersistentStorage, loadStoredState, STORAGE_KEY } from '../utils/stateStorage'
 import { exportBackupFile, parseBackupText } from '../utils/backup'
+import { namamiBridge } from '../utils/nativeBridge'
+import { verifyHabitForDate } from '../utils/autoVerification'
 import { pickHabitConfiguration } from '../utils/habitConfiguration'
 import { openEditingSession } from '../utils/editingSession'
 import { isValidRewardCost, isValidScoringPatch } from '../utils/scoringValidation'
@@ -316,10 +318,27 @@ const createAppActions = ({ setState }) => {
           refund = 1
         }
 
+        const verificationEvidence = habit.autoVerification?.enabled
+          ? {
+              ...(habit.verificationEvidence || {}),
+              [dateKey]: {
+                ...(habit.verificationEvidence?.[dateKey] || {}),
+                manualOverride: true,
+                overriddenAt: new Date().toISOString(),
+              },
+            }
+          : habit.verificationEvidence
+
         if (goal.goalType === 'binary') {
           const history = { ...(habit.history || {}) }
           history[dateKey] = completed
-          return { ...habit, history, freezeDates, goalHistory }
+          return {
+            ...habit,
+            history,
+            freezeDates,
+            goalHistory,
+            ...(verificationEvidence ? { verificationEvidence } : {}),
+          }
         }
 
         const dailyValueHistory = { ...(habit.dailyValueHistory || {}) }
@@ -327,7 +346,14 @@ const createAppActions = ({ setState }) => {
           dailyValueHistory[dateKey] = value
           const history = { ...(habit.history || {}) }
           history[dateKey] = value >= (goal.goalTarget || 1)
-          return { ...habit, dailyValueHistory, history, freezeDates, goalHistory }
+          return {
+            ...habit,
+            dailyValueHistory,
+            history,
+            freezeDates,
+            goalHistory,
+            ...(verificationEvidence ? { verificationEvidence } : {}),
+          }
         }
 
         return { ...habit, freezeDates }
@@ -515,6 +541,7 @@ export const AppProvider = ({ children }) => {
   const [loading, setLoading] = useState(true)
   const [storageError, setStorageError] = useState(null)
   const [storagePersistence, setStoragePersistence] = useState({ supported: false, persisted: null })
+  const [nativeCapabilities, setNativeCapabilities] = useState(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [saveAttempt, setSaveAttempt] = useState(0)
   const saveQueue = useRef(Promise.resolve())
@@ -565,6 +592,9 @@ export const AppProvider = ({ children }) => {
     let active = true
     ensurePersistentStorage().then((status) => {
       if (active) setStoragePersistence(status)
+    })
+    namamiBridge.getDeviceCapabilities().then((res) => {
+      if (active && res?.ok) setNativeCapabilities(res.data)
     })
     return () => { active = false }
   }, [])
@@ -726,14 +756,101 @@ export const AppProvider = ({ children }) => {
     return { habitsCount: restored.habits.length }
   }
 
+  const applyVerificationResult = (habitId, dateKey, result) => {
+    if (!result?.ok) return
+    setState((previous) => {
+      let changed = false
+      const nextHabits = previous.habits.map((habit) => {
+        if (habit.id !== habitId) return habit
+        const existingEvidence = habit.verificationEvidence?.[dateKey]
+        if (existingEvidence?.manualOverride) return habit
+        changed = true
+        const verificationEvidence = {
+          ...(habit.verificationEvidence || {}),
+          [dateKey]: { ...result.evidence, status: result.status, passed: result.passed, manualOverride: false },
+        }
+        if (result.status !== 'verified') {
+          return { ...habit, verificationEvidence }
+        }
+        const goal = dateKey === todayKey() ? currentGoal(habit) : goalOnDate(habit, dateKey)
+        const goalHistory = { ...habit.goalHistory, [dateKey]: goal }
+        const history = { ...(habit.history || {}), [dateKey]: Boolean(result.passed) }
+        const dailyValueHistory = Number.isFinite(result.observedValue)
+          ? { ...(habit.dailyValueHistory || {}), [dateKey]: result.observedValue }
+          : habit.dailyValueHistory
+        return { ...habit, history, dailyValueHistory, goalHistory, verificationEvidence }
+      })
+      if (!changed) return previous
+      const next = { ...previous, habits: nextHabits }
+      return recordMithuraChanges(previous, reconcileBadgeCorrections(previous, reconcileStreakEarnings(previous, next)))
+    })
+
+    if (namamiBridge.isNative()) {
+      namamiBridge.saveVerificationRecord({
+        habitId,
+        dateKey,
+        metricType: result.metricType,
+        operator: result.operator,
+        targetValue: result.target,
+        observedValue: result.observedValue ?? 0,
+        passed: Boolean(result.passed),
+        evidence: result.evidence,
+      })
+    }
+  }
+
+  const verifyHabitNow = async (habitId, dateKey = todayKey()) => {
+    const habit = state.habits.find((h) => h.id === habitId)
+    if (!habit) return { ok: false, status: 'not_found' }
+    const result = await verifyHabitForDate(habit, dateKey, namamiBridge, today)
+    if (result.ok) {
+      applyVerificationResult(habitId, dateKey, result)
+    }
+    return result
+  }
+
+  const requestNativePermission = async (permission) => {
+    const res = await namamiBridge.requestPermission(permission)
+    const caps = await namamiBridge.getDeviceCapabilities()
+    if (caps?.ok) setNativeCapabilities(caps.data)
+    return res
+  }
+
+  const scheduleHabitReminder = async (habitId, reminderConfig) => {
+    const habit = state.habits.find((h) => h.id === habitId)
+    if (!habit) return { ok: false }
+    updateHabit(habitId, { reminder: reminderConfig })
+    return namamiBridge.scheduleReminder({
+      habitId,
+      habitName: habit.name,
+      ...reminderConfig,
+    })
+  }
+
+  useEffect(() => {
+    if (loading || !namamiBridge.isNative()) return
+    const completedCount = habits.filter((h) => isHabitCompletedOnDate(h, today)).length
+    namamiBridge.syncWidgetSummary({
+      dateKey: today,
+      completedCount,
+      totalCount: habits.length,
+      globalStreak,
+      mithuraPoints: points,
+    })
+  }, [habits, loading, today, globalStreak, points])
+
   const value = {
     loading,
     storageError,
     storagePersistence,
+    nativeCapabilities,
     retryStorage,
     downloadRecovery,
     exportBackup,
     importBackup,
+    verifyHabitNow,
+    requestNativePermission,
+    scheduleHabitReminder,
     habits: habits.map(h => ({ ...h, mithuraEarned: habitEarnings.get(h.id) || 0 })),
     mithuraHistory: state.mithuraHistory?.entries || [],
     points,

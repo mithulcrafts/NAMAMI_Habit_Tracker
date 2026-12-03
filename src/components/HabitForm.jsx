@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { todayKey } from '../utils/date'
 import { pickHabitConfiguration } from '../utils/habitConfiguration'
 import { isValidScoringPatch } from '../utils/scoringValidation'
+import { AUTO_RULE_TYPES } from '../utils/autoVerification'
 
 const defaultData = {
   name: '',
@@ -402,6 +403,83 @@ export const HabitForm = ({ onSave, onCancel, initial, existingCategories = [] }
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="border-t border-[var(--border-subtle)] pt-3 space-y-2.5">
+        <label htmlFor="habit-auto-type" className={labelClass}>AUTOMATIC VERIFICATION (ANDROID)</label>
+        <select
+          id="habit-auto-type"
+          className="w-full px-3 py-2 text-sm"
+          value={form.autoVerification?.enabled ? form.autoVerification.type : 'manual'}
+          onChange={(e) => {
+            const type = e.target.value
+            if (type === 'manual') {
+              setForm((p) => ({ ...p, autoVerification: { enabled: false } }))
+            } else {
+              const meta = AUTO_RULE_TYPES[type]
+              setForm((p) => ({
+                ...p,
+                autoVerification: {
+                  enabled: true,
+                  type,
+                  operator: meta.defaultOperator,
+                  target: type === 'steps' ? 8000 : type === 'sleep' ? 420 : type === 'screen_time' ? 240 : 0,
+                  unit: meta.unit,
+                },
+              }))
+            }
+          }}
+        >
+          <option value="manual">Manual check-in (default)</option>
+          <option value="screen_time">Screen time (minutes)</option>
+          <option value="steps">Daily steps</option>
+          <option value="sleep">Sleep duration (minutes)</option>
+          <option value="avoid_app_after">Avoid usage after 10 PM (minutes)</option>
+        </select>
+
+        {form.autoVerification?.enabled && (
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label htmlFor="habit-auto-operator" className="font-meta text-[10px] uppercase" style={{ color: 'var(--text-secondary)' }}>
+                RULE
+              </label>
+              <select
+                id="habit-auto-operator"
+                className="mt-1 w-full px-2.5 py-1.5 text-xs"
+                value={form.autoVerification.operator}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    autoVerification: { ...p.autoVerification, operator: e.target.value },
+                  }))
+                }
+              >
+                <option value="less_than">Less than (&lt;)</option>
+                <option value="less_than_or_equal">At most (&le;)</option>
+                <option value="greater_than_or_equal">At least (&ge;)</option>
+                <option value="greater_than">More than (&gt;)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="habit-auto-target" className="font-meta text-[10px] uppercase" style={{ color: 'var(--text-secondary)' }}>
+                TARGET ({form.autoVerification.unit})
+              </label>
+              <input
+                id="habit-auto-target"
+                type="number"
+                min="0"
+                className="mt-1 w-full px-2.5 py-1.5 text-xs"
+                value={form.autoVerification.target ?? 0}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    autoVerification: { ...p.autoVerification, target: Number(e.target.value) },
+                  }))
+                }
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">

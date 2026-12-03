@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Namami" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#181715</item>
+        <item name="android:navigationBarColor">#181715</item>
+        <item name="android:windowBackground">#181715</item>
+    </style>
+</resources>
